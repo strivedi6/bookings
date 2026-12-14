@@ -137,7 +137,7 @@
     if (/google/i.test(l.referrer)) return 'Google';
     return l.referrer ? 'Website' : 'Direct';
   }
-  function personOf() { return S.person == null ? (isAdmin() ? '' : 'me') : S.person; }
+  function personOf() { return S.person == null ? '' : S.person; }   // everyone starts on All team, so unassigned leads show
   function personLabel(p) {
     p = p == null ? personOf() : p;
     return p === 'me' ? 'My leads' : (p === '' ? 'All team' : (p === '__none' ? 'Unassigned' : p));
