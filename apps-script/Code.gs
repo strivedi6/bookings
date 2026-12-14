@@ -11,7 +11,7 @@
 var CFG = {
   ADMIN_NAME: 'Shrikant Trivedi',          // the first admin (created by setup)
   APP_NAME: 'Lead Studio',                  // used in notifications and emails
-  APP_URL: '',                              // e.g. https://strivedi6.github.io/LeadStudio/  (links in notifications)
+  APP_URL: 'https://strivedi6.github.io/bookings/',                              // e.g. https://strivedi6.github.io/LeadStudio/  (links in notifications)
   TIMEZONE: 'Asia/Dubai',
   SESSION_DAYS: 90,
   WEEKEND_DAYS: [6, 7],                     // 1 = Monday … 7 = Sunday  → Saturday, Sunday
