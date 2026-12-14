@@ -146,6 +146,8 @@
   function scopedLeads() {
     var me = D().me.name, p = personOf();
     return leadsOf(S.page).filter(function (l) {
+      // duplicates and spam-check entries only show when that status is picked in the filter
+      if ((l.status === 'Duplicate' || l.status === 'Spam') && S.statusF !== l.status) return false;
       if (p === 'me') return l.assigned === me;
       if (p === '__none') return !l.assigned;
       if (p) return l.assigned === p;
@@ -717,7 +719,7 @@
     var admin = isAdmin();
     var scope = S.dashScope || (admin ? 'team' : 'mine');
     var slug = S.dashPage || '', me = D().me.name;
-    var leads = leadsOf(slug).filter(function (l) { return scope === 'team' || l.assigned === me; });
+    var leads = leadsOf(slug).filter(function (l) { return l.status !== 'Duplicate' && l.status !== 'Spam' && (scope === 'team' || l.assigned === me); });
     var pages = slug ? [pageBy(slug)].filter(Boolean) : pagesAll();
     var views = pages.reduce(function (a, p) { return a + (p.views || 0); }, 0);
     var closed = closedList(), n = leads.length;

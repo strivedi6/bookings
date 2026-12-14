@@ -118,7 +118,7 @@
       '<label class="lp-f"><span>Email' + (p.emailRequired === false ? ' (optional)' : '') + '</span><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="name@example.com" maxlength="120"' + (p.emailRequired === false ? '' : ' required') + '></label>' +
       (d.paxOptions.length ? '<fieldset class="lp-f" style="border:0;padding:0;margin:0"><legend style="padding:0;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--muted)">' + h(d.paxLabel) + '</legend><div class="lp-pax">' +
         d.paxOptions.map(function (o, i) { return '<label><input type="radio" name="pax" value="' + h(o) + '"' + (i === 0 ? ' required' : '') + '><span>' + h(o) + '</span></label>'; }).join('') + '</div></fieldset>' : '') +
-      '<input class="lp-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+      '<div class="lp-hp" aria-hidden="true"><label>Leave this empty<input name="lp_hp_x" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore></label></div>' +
       '<div class="lp-err" role="alert"></div>' +
       '<button class="lp-btn" type="submit">' + h(d.button) + '</button>' +
       (d.privacy ? '<p class="lp-privacy">' + h(d.privacy) + '</p>' : '') + '</form>';
@@ -171,14 +171,14 @@
     if (dg.length < 8 || dg.length > 15) return { error: 'Please enter a valid mobile number.', field: 'mobile' };
     if ((email || p.emailRequired !== false) && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: 'Please enter a valid email address.', field: 'email' };
     if (d.paxOptions.length && !paxEl) return { error: 'Please choose the ' + d.paxLabel.toLowerCase() + '.', field: 'pax' };
-    return { name: name, mobile: dg, email: email, pax: paxEl ? paxEl.value : '', website: form.website.value };
+    return { name: name, mobile: dg, email: email, pax: paxEl ? paxEl.value : '', website: form.lp_hp_x.value };
   }
 
   // ── live page (p.html) ──
   function boot() {
     var C = window.LEADS_CONFIG || {}, root = document.getElementById('lp');
     var q = location.search.slice(1).split('&'), slug = '', params = {};
-    q.forEach(function (kv) { if (!kv) return; var i = kv.indexOf('='); if (i < 0) { if (!slug) slug = decodeURIComponent(kv); } else params[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); });
+    q.forEach(function (kv) { if (!kv) return; var i = kv.indexOf('='); if (i < 0) { if (!slug) slug = decodeURIComponent(kv); else params[decodeURIComponent(kv)] = ''; } else params[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); });
     slug = (params.p || slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
     var demo = !C.API_URL || 'demo' in params;
     var src = { utm_source: params.utm_source || (params.fbclid ? 'facebook' : (params.gclid ? 'google' : '')), utm_medium: params.utm_medium || '', utm_campaign: params.utm_campaign || '', ref: document.referrer || '' };
