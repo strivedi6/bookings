@@ -7,7 +7,10 @@
   var APP_NAME = C.APP_NAME || 'Lead Studio';
   var APP = document.getElementById('app');
   var BASE = location.pathname.replace(/[^/]*$/, '');
-  var CLOSED_DEFAULT = ['Confirmed', 'Lost – Price', 'Lost – Date Unavailable', 'Lost – Chose Another Venue', 'Not Potential', 'Duplicate'];
+  var CLOSED_DEFAULT = ['Dined', 'Cancelled', 'No Show', 'Not Interested', 'Duplicate'];
+  // F&B bookings: a lead is won once the booking is confirmed (and stays won after they dine)
+  function isWon(st) { return st === 'Booking Confirmed' || st === 'Dined' || st === 'Confirmed'; }
+  function isLost(st) { return /^(Cancelled|No Show|Not Interested|Lost|Not Potential)/.test(String(st || '')); }
 
   // ───────── small helpers ─────────
   function ls(k, v) {
@@ -83,11 +86,9 @@
     s = String(s || '');
     if (/^New/.test(s)) return 's-new';
     if (/Contacted|Awaiting/.test(s)) return 's-contact';
-    if (/Qualified|Potential Lead/.test(s)) return 's-qual';
-    if (/Proposal|Negotiation|Tentative/.test(s)) return 's-prop';
-    if (/Follow/.test(s)) return 's-fu';
-    if (/Site Visit/.test(s)) return 's-visit';
-    if (/Confirmed/.test(s)) return 's-won';
+    if (/No Answer|Follow/.test(s)) return 's-fu';
+    if (/Qualified|Proposal|Negotiation|Tentative|Site Visit/.test(s)) return 's-prop';
+    if (isWon(s)) return 's-won';
     return 's-lost';
   }
 
@@ -207,7 +208,7 @@
   function findLead(id) {
     return D().leads.filter(function (x) { return x.id === id; })[0] || null;
   }
-  function tint(l) { return l.status === 'Confirmed' ? ' won' : (/^Lost|Not Potential/.test(l.status) ? ' lost' : ''); }
+  function tint(l) { return isWon(l.status) ? ' won' : (isLost(l.status) ? ' lost' : ''); }
 
   // people: photo (from the Users tab "Photo" column) or coloured initials
   var AVC = ['#002F61', '#06937E', '#686B8C', '#007293', '#9B2242', '#00614F', '#8A6D3B', '#4A5463'];
@@ -509,7 +510,7 @@
         '<div class="lp-card-body"><div class="row-between" style="align-items:flex-start;gap:10px"><div style="min-width:0"><h3>' + h(p.name) + '</h3>' +
         '<p class="hint" style="margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + h(p.headline || '') + '</p></div></div>' +
         '<div class="link-row"><span>' + I.link + '<span class="url">' + h(shortUrl(p.slug)) + '</span></span><button class="linkish" data-act="copyLink" data-v="' + h(p.slug) + '">Copy</button></div>' +
-        '<div class="mini-stats"><div><b>' + (p.views || 0).toLocaleString() + '</b><span>Visits</span></div><div><b>' + st.total + '</b><span>Leads</span></div><div><b>' + pct(st.total, p.views) + '</b><span>Visit → lead</span></div><div><b>' + st.won + '</b><span>Confirmed</span></div></div>' +
+        '<div class="mini-stats"><div><b>' + (p.views || 0).toLocaleString() + '</b><span>Visits</span></div><div><b>' + st.total + '</b><span>Leads</span></div><div><b>' + pct(st.total, p.views) + '</b><span>Visit → lead</span></div><div><b>' + st.won + '</b><span>Booked</span></div></div>' +
         (isAdmin() ? '<div class="hint" style="font-size:12.5px">' + (mem.length ? 'Team: ' + h(mem.join(', ')) : 'Nobody on the team yet') + ' · ' + h(assignLabel(p.assign)) + '</div>' : (p.brief ? '<p class="brief"><strong>Brief:</strong> ' + h(p.brief) + '</p>' : '')) +
         '<div class="card-actions"><button class="btn btn-blue" data-act="viewPage" data-v="' + h(p.slug) + '">View leads</button>' +
         '<button class="btn btn-line" data-act="sharePage" data-v="' + h(p.slug) + '">' + I.share + 'Share</button>' +
@@ -726,8 +727,8 @@
     var k = {
       total: n, newl: cnt(function (l) { return /^New/.test(l.status); }),
       prog: cnt(function (l) { return closed.indexOf(l.status) < 0 && !/^New/.test(l.status); }),
-      won: cnt(function (l) { return l.status === 'Confirmed'; }),
-      lost: cnt(function (l) { return closed.indexOf(l.status) >= 0 && l.status !== 'Confirmed'; }), ret: cnt(function (l) { return l.returning; })
+      won: cnt(function (l) { return isWon(l.status); }),
+      lost: cnt(function (l) { return isLost(l.status); }), ret: cnt(function (l) { return l.returning; })
     };
     function share(x) { return n ? Math.round(x / n * 100) + '% of leads' : '—'; }
     function bars(entries, color) {
@@ -752,14 +753,14 @@
     // per page
     var pageRows = pages.map(function (p) {
       var pl = leads.filter(function (l) { return l.page === p.slug; });
-      var won = pl.filter(function (l) { return l.status === 'Confirmed'; }).length;
+      var won = pl.filter(function (l) { return isWon(l.status); }).length;
       return '<tr><td><strong style="color:var(--blue)">' + h(p.name) + '</strong> ' + stateTag(p) + '</td><td class="num">' + (p.views || 0).toLocaleString() + '</td><td class="num"><b>' + pl.length + '</b></td><td class="num">' + pct(pl.length, p.views) + '</td><td class="num" style="color:var(--teal-ink);font-weight:700">' + won + '</td><td class="num">' + pct(won, pl.length) + '</td></tr>';
     }).join('');
     // team
     var people = {}; leads.forEach(function (l) { var a = l.assigned || 'Unassigned'; (people[a] = people[a] || []).push(l); });
     var teamTable = Object.keys(people).sort(function (a, b) { return people[b].length - people[a].length; }).map(function (p) {
       var pr = people[p]; function c(fn) { return pr.filter(fn).length; }
-      return '<tr><td><span class="who">' + av(p === 'Unassigned' ? '' : p, 26) + '<strong style="color:var(--blue)">' + h(p) + '</strong></span></td><td class="num"><b>' + pr.length + '</b></td><td class="num">' + c(function (l) { return /^New/.test(l.status); }) + '</td><td class="num">' + c(function (l) { return closed.indexOf(l.status) < 0 && !/^New/.test(l.status); }) + '</td><td class="num" style="color:var(--teal-ink);font-weight:700">' + c(function (l) { return l.status === 'Confirmed'; }) + '</td><td class="num">' + c(function (l) { return closed.indexOf(l.status) >= 0 && l.status !== 'Confirmed'; }) + '</td></tr>';
+      return '<tr><td><span class="who">' + av(p === 'Unassigned' ? '' : p, 26) + '<strong style="color:var(--blue)">' + h(p) + '</strong></span></td><td class="num"><b>' + pr.length + '</b></td><td class="num">' + c(function (l) { return /^New/.test(l.status); }) + '</td><td class="num">' + c(function (l) { return closed.indexOf(l.status) < 0 && !/^New/.test(l.status); }) + '</td><td class="num" style="color:var(--teal-ink);font-weight:700">' + c(function (l) { return isWon(l.status); }) + '</td><td class="num">' + c(function (l) { return isLost(l.status); }) + '</td></tr>';
     }).join('');
     var label = slug ? pageName(slug) : 'All landing pages';
     var head = '<header class="lt"><div class="lt-row"><div><h1>Dashboard</h1><p>' + h(label) + ' · ' + plural(n, 'lead') + '</p></div></div>' +
@@ -774,8 +775,8 @@
       (scope === 'team' ? '<div class="kpi"><b>' + views.toLocaleString() + '</b><span>Page visits · ' + pct(k.total, views) + ' became leads</span></div>' : '') +
       '<div class="kpi"><b>' + k.newl + '</b><span>New · ' + share(k.newl) + '</span></div>' +
       '<div class="kpi"><b>' + k.prog + '</b><span>In progress</span></div>' +
-      '<div class="kpi won"><b>' + k.won + '</b><span>Confirmed · ' + pct(k.won, n) + '</span></div>' +
-      '<div class="kpi lost"><b>' + k.lost + '</b><span>Lost / not potential</span></div>' +
+      '<div class="kpi won"><b>' + k.won + '</b><span>Booked · ' + pct(k.won, n) + '</span></div>' +
+      '<div class="kpi lost"><b>' + k.lost + '</b><span>Cancelled / no show / not interested</span></div>' +
       '<div class="kpi ret"><b>' + k.ret + '</b><span>Returning people</span></div></div>' +
       (dayKeys.length ? '<section class="box"><div class="row-between"><h2 class="lbl" style="font-size:13px">Leads per day</h2><span class="hint">Average ' + avg + ' a day</span></div><div class="scroll-x"><div class="days">' + dayKeys.map(function (d) { return '<div class="day"><b>' + byDay[d] + '</b><i style="height:' + Math.max(3, Math.round(byDay[d] / maxD * 115)) + 'px"></i><span>' + h(shortDate(d)) + '</span></div>'; }).join('') + '</div></div></section>' : '') +
       '<div class="dash-grid" style="display:grid;gap:12px">' +
@@ -783,8 +784,8 @@
       '<section class="box"><h2 class="lbl" style="font-size:13px">Where leads came from</h2>' + bars(group(srcLabel, 8), function (s) { return { Instagram: '#9B2242', Facebook: '#1877F2', Google: '#06937E', 'QR code': '#14171F', WhatsApp: '#128C4B' }[s] || '#686B8C'; }) + '</section>' +
       '<section class="box"><h2 class="lbl" style="font-size:13px">Number of guests</h2>' + bars(group(function (l) { return l.pax; }, 0, paxOrder), '#007293') + '</section>' +
       '</div>' +
-      (scope === 'team' && pages.length ? '<section class="box"><h2 class="lbl" style="font-size:13px">Landing pages</h2><div class="scroll-x"><table class="tbl" style="min-width:520px"><thead><tr><th>Page</th><th class="num">Visits</th><th class="num">Leads</th><th class="num">Visit → lead</th><th class="num">Confirmed</th><th class="num">Lead → confirmed</th></tr></thead><tbody>' + pageRows + '</tbody></table></div></section>' : '') +
-      (scope === 'team' && teamTable ? '<section class="box"><h2 class="lbl" style="font-size:13px">Team performance</h2><div class="scroll-x"><table class="tbl" style="min-width:480px"><thead><tr><th>Team member</th><th class="num">Leads</th><th class="num">New</th><th class="num">In progress</th><th class="num">Confirmed</th><th class="num">Lost / NP</th></tr></thead><tbody>' + teamTable + '</tbody></table></div></section>' : '') +
+      (scope === 'team' && pages.length ? '<section class="box"><h2 class="lbl" style="font-size:13px">Landing pages</h2><div class="scroll-x"><table class="tbl" style="min-width:520px"><thead><tr><th>Page</th><th class="num">Visits</th><th class="num">Leads</th><th class="num">Visit → lead</th><th class="num">Booked</th><th class="num">Lead → booked</th></tr></thead><tbody>' + pageRows + '</tbody></table></div></section>' : '') +
+      (scope === 'team' && teamTable ? '<section class="box"><h2 class="lbl" style="font-size:13px">Team performance</h2><div class="scroll-x"><table class="tbl" style="min-width:480px"><thead><tr><th>Team member</th><th class="num">Leads</th><th class="num">New</th><th class="num">In progress</th><th class="num">Booked</th><th class="num">Lost</th></tr></thead><tbody>' + teamTable + '</tbody></table></div></section>' : '') +
       '</div>';
   }
 

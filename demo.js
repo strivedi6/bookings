@@ -2,10 +2,9 @@
    landing pages can be tried with sample data. Everything is kept in this browser only. */
 (function () {
   'use strict';
-  var KEY = 'lstudio.demo.v1';
-  var CLOSED = ['Confirmed', 'Lost – Price', 'Lost – Date Unavailable', 'Lost – Chose Another Venue', 'Not Potential', 'Duplicate'];
-  var STATUSES = ['New Lead', 'Contacted', 'Awaiting Response', 'Qualified Lead', 'Proposal Sent', 'Follow-Up Required', 'Site Visit Scheduled',
-    'Negotiation', 'Confirmed', 'Lost – Price', 'Lost – Date Unavailable', 'Lost – Chose Another Venue', 'Not Potential', 'Duplicate'];
+  var KEY = 'lstudio.demo.v2';
+  var CLOSED = ['Dined', 'Cancelled', 'No Show', 'Not Interested', 'Duplicate'];
+  var STATUSES = ['New Lead', 'Contacted', 'No Answer', 'Awaiting Reply', 'Booking Confirmed', 'Dined', 'Cancelled', 'No Show', 'Not Interested', 'Duplicate'];
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function dayKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function slug(s) { return String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
@@ -47,7 +46,7 @@
     ];
     var FN = ['Layla', 'Omar', 'Priya', 'Daniel', 'Maria', 'Hassan', 'Aisha', 'Joel', 'Fatima', 'Ravi', 'Nadia', 'Karim', 'Sofia', 'Yusuf', 'Grace', 'Imran', 'Hana', 'Marco', 'Zainab', 'Leo', 'Noor', 'Arjun', 'Salma', 'Tariq'];
     var LN = ['Haddad', 'Khan', 'Menon', 'Santos', 'Reyes', 'Ali', 'Rahman', 'Fernandes', 'Nasser', 'Kapoor', 'Saleh', 'Cruz', 'Iqbal', 'Pereira', 'Aziz', 'Gomez', 'Joseph'];
-    var STAT = ['New Lead', 'New Lead', 'New Lead', 'Contacted', 'Contacted', 'Awaiting Response', 'Proposal Sent', 'Proposal Sent', 'Qualified Lead', 'Follow-Up Required', 'Site Visit Scheduled', 'Confirmed', 'Not Potential', 'Lost – Chose Another Venue'];
+    var STAT = ['New Lead', 'New Lead', 'New Lead', 'Contacted', 'Contacted', 'No Answer', 'Awaiting Reply', 'Awaiting Reply', 'Booking Confirmed', 'Booking Confirmed', 'Dined', 'Cancelled', 'No Show', 'Not Interested'];
     var SRC = ['instagram', 'instagram', 'facebook', 'facebook', 'google', '', 'whatsapp'];
     var leads = [], n = 0;
     function mk(pg, who, from, to, count) {
@@ -132,7 +131,7 @@
         pages: vis.map(function (p) {
           var o = pub(p), mine = leads.filter(function (l) { return l.page === p.slug; });
           o.brief = p.brief; o.assign = p.assign; o.alertEmails = isAdmin ? p.alertEmails : ''; o.createdAt = p.createdAt; o.views = x.views[p.slug] || 0;
-          o.stats = { total: mine.length, won: mine.filter(function (l) { return l.status === 'Confirmed'; }).length, open: mine.filter(function (l) { return CLOSED.indexOf(l.status) < 0; }).length };
+          o.stats = { total: mine.length, won: mine.filter(function (l) { return l.status === 'Booking Confirmed' || l.status === 'Dined'; }).length, open: mine.filter(function (l) { return CLOSED.indexOf(l.status) < 0; }).length };
           return o;
         }),
         leads: leads,

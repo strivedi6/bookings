@@ -1,7 +1,7 @@
 // Opens instantly: the app files are served from the phone, then quietly refreshed in the background
 // (the next open picks up any new version). Lead data never goes through here – it comes from
 // Google Sheets and is kept by the app itself.
-var CACHE = 'lstudio-v2';
+var CACHE = 'lstudio-v3';
 var SHELL = ['./', './index.html', './app.js', './config.js', './landing.js', './demo.js', './vendor/qrcode.js', './manifest.webmanifest',
   './icons/logo.png', './icons/icon-192.png', './icons/icon-512.png', './favicon.ico'];
 
