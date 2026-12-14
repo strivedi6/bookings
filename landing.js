@@ -186,8 +186,10 @@
     if (!slug) return note('Page not found', 'Check the link and try again.');
     var cached = null; try { cached = JSON.parse(sessionStorage.getItem('lp.' + slug) || 'null'); } catch (e) {}
     if (cached) show(cached);
-    var get = demo ? window.LeadDemo.call('page', { slug: slug }) :
-      fetch(C.API_URL + '?action=page&slug=' + encodeURIComponent(slug)).then(function (r) { return r.json(); });
+    // first time this phone/computer opens this page → counted as one person
+    var first = '1'; try { if (localStorage.getItem('lp.seen.' + slug)) first = ''; else localStorage.setItem('lp.seen.' + slug, '1'); } catch (e) { first = ''; }
+    var get = demo ? window.LeadDemo.call('page', { slug: slug, u: first }) :
+      fetch(C.API_URL + '?action=page&slug=' + encodeURIComponent(slug) + (first ? '&u=1' : '')).then(function (r) { return r.json(); });
     get.then(function (r) {
       if (!r || !r.ok) throw new Error((r && r.error) || 'Could not load');
       if (r.missing) return note('Page not found', 'This page may have moved. Check the link and try again.');

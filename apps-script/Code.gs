@@ -84,7 +84,7 @@ var API = {
       cfg = publicPage_(pg);
       cache.put('PG_' + slug, JSON.stringify(cfg), 600);
     }
-    if (!r.preview) countView_(slug);
+    if (!r.preview) countView_(slug, r.u === '1');
     return { page: cfg };
   },
 
@@ -302,7 +302,7 @@ function payload_(u) {
   var outPages = visible.map(function (p) {
     var o = publicPage_(p);
     o.brief = p.brief || ''; o.assign = p.assign || ''; o.alertEmails = isAdmin ? (p.alertEmails || '') : '';
-    o.createdAt = iso_(p.createdAt); o.views = views[p.slug] || 0;
+    o.createdAt = iso_(p.createdAt); o.views = views['V_' + p.slug] || 0; o.people = views['U_' + p.slug] || 0;
     var mine = leads.filter(function (l) { return l.page === p.slug; });
     o.stats = { total: mine.length, won: mine.filter(function (l) { return WON.indexOf(l.status) >= 0; }).length,
       open: mine.filter(function (l) { return CLOSED.indexOf(l.status) < 0; }).length };
@@ -403,15 +403,19 @@ function pickAssignee_(p) {
   var u = findUser_(mode);
   return u && u.active ? u.name : '';
 }
-function countView_(slug) {
+// V_ counts every page open; U_ counts each phone/computer once (the page remembers it has been opened there)
+function countView_(slug, first) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(1500)) return;
-  try { var p = PropertiesService.getScriptProperties(), k = 'V_' + slug; p.setProperty(k, String(Number(p.getProperty(k) || 0) + 1)); }
+  try {
+    var p = PropertiesService.getScriptProperties(), k = 'V_' + slug; p.setProperty(k, String(Number(p.getProperty(k) || 0) + 1));
+    if (first) { var u = 'U_' + slug; p.setProperty(u, String(Number(p.getProperty(u) || 0) + 1)); }
+  }
   finally { lock.releaseLock(); }
 }
 function viewCounts_() {
   var all = PropertiesService.getScriptProperties().getProperties(), out = {};
-  Object.keys(all).forEach(function (k) { if (k.indexOf('V_') === 0) out[k.slice(2)] = Number(all[k]) || 0; });
+  Object.keys(all).forEach(function (k) { if (k.indexOf('V_') === 0 || k.indexOf('U_') === 0) out[k] = Number(all[k]) || 0; });
   return out;
 }
 function imageFolder_() {

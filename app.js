@@ -370,8 +370,8 @@
   function contactLinks(l, small) {
     var d = digits(l.mobile);
     if (!d) return '';
-    if (small) return '<a class="sq btn-blue" href="tel:+' + d + '" aria-label="Call ' + h(l.name) + '" data-stop="1">' + I.phone + '</a> <a class="sq btn-wa" href="https://wa.me/' + d + '" target="_blank" rel="noopener" aria-label="WhatsApp ' + h(l.name) + '" data-stop="1">' + I.wa + '</a>';
-    return '<div class="actions2"><a class="btn btn-blue" href="tel:+' + d + '">' + I.phone + 'Call</a><a class="btn btn-wa" href="https://wa.me/' + d + '" target="_blank" rel="noopener">' + I.wa + 'WhatsApp</a></div>';
+    if (small) return '<a class="sq btn-blue" href="tel:+' + d + '" aria-label="Call ' + h(l.name) + '" data-stop="1" data-call="' + h(l.id) + '">' + I.phone + '</a> <a class="sq btn-wa" href="https://wa.me/' + d + '" target="_blank" rel="noopener" aria-label="WhatsApp ' + h(l.name) + '" data-stop="1">' + I.wa + '</a>';
+    return '<div class="actions2"><a class="btn btn-blue" href="tel:+' + d + '" data-call="' + h(l.id) + '">' + I.phone + 'Call</a><a class="btn btn-wa" href="https://wa.me/' + d + '" target="_blank" rel="noopener">' + I.wa + 'WhatsApp</a></div>';
   }
   function leadCard(l) {
     return '<article class="card' + tint(l) + '" id="lc-' + h(l.id) + '"><button class="lead-card" style="background:none;padding:0;display:flex;flex-direction:column;gap:8px" data-act="open" data-id="' + h(l.id) + '">' +
@@ -434,7 +434,7 @@
   function fuHtml(l) {
     var v = toLocalInput(l.followUp);
     return '<div class="row-between" style="margin-top:4px"><label class="lbl" for="ed-fu">Follow-up reminder</label>' + (v ? '<button class="linkish" data-act="preset" data-v="clear" style="color:var(--red);font-size:13px">Clear</button>' : '') + '</div>' +
-      '<div class="preset-row">' + preset('tomorrow', 'Tomorrow 10 AM') + preset('2d', 'In 2 days') + preset('week', 'Next week') + '</div>' +
+      '<div class="preset-row">' + preset('tomorrow', 'Tomorrow 10 AM') + preset('2d', 'In 2 days') + '</div>' +
       '<input id="ed-fu" type="datetime-local" class="inp" data-edit="followUp" value="' + h(v) + '">' +
       '<span class="hint">' + (v ? 'Reminder set – you’ll get a notification at this time.' : 'You’ll get a notification at this time.') + '</span>';
   }
@@ -452,7 +452,7 @@
       '<section id="d-head" style="display:flex;flex-direction:column;gap:6px">' + headHtml(l) + '</section>' +
       (l.returning ? '<div class="ret-banner">' + I.ret + '<div><strong>Returning lead.</strong> ' + returningText(l.returning) + '</div></div>' : '') +
       '<div class="qa">' +
-      (d ? '<a class="btn btn-blue" href="tel:+' + d + '">' + I.phone + 'Call</a><a class="btn btn-wa" href="https://wa.me/' + d + '" target="_blank" rel="noopener">' + I.wa + 'WhatsApp</a>' : '<span class="btn btn-line" style="grid-column:span 2">No phone number</span>') +
+      (d ? '<a class="btn btn-blue" href="tel:+' + d + '" data-call="' + h(l.id) + '">' + I.phone + 'Call</a><a class="btn btn-wa" href="https://wa.me/' + d + '" target="_blank" rel="noopener">' + I.wa + 'WhatsApp</a>' : '<span class="btn btn-line" style="grid-column:span 2">No phone number</span>') +
       (validEmail(l.email) ? '<a class="btn btn-line" href="mailto:' + h(l.email.trim()) + '">' + I.mail + 'Email</a>' : '<span class="btn btn-line" aria-disabled="true" style="opacity:.5">' + I.mail + 'Email</span>') +
       '</div>' +
       '<div class="grid2">' +
@@ -510,7 +510,8 @@
         '<div class="lp-card-body"><div class="row-between" style="align-items:flex-start;gap:10px"><div style="min-width:0"><h3>' + h(p.name) + '</h3>' +
         '<p class="hint" style="margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + h(p.headline || '') + '</p></div></div>' +
         '<div class="link-row"><span>' + I.link + '<span class="url">' + h(shortUrl(p.slug)) + '</span></span><button class="linkish" data-act="copyLink" data-v="' + h(p.slug) + '">Copy</button></div>' +
-        '<div class="mini-stats"><div><b>' + (p.views || 0).toLocaleString() + '</b><span>Visits</span></div><div><b>' + st.total + '</b><span>Leads</span></div><div><b>' + pct(st.total, p.views) + '</b><span>Visit → lead</span></div><div><b>' + st.won + '</b><span>Booked</span></div></div>' +
+        '<div class="mini-stats"><div><b>' + (p.people || 0).toLocaleString() + '</b><span>People</span></div><div><b>' + st.total + '</b><span>Leads</span></div><div><b>' + pct(st.total, p.people) + '</b><span>Conversion</span></div><div><b>' + st.won + '</b><span>Booked</span></div></div>' +
+        '<div class="hint" style="font-size:12.5px">' + (p.views || 0).toLocaleString() + ' page opens in total (incl. repeat visits)</div>' +
         (isAdmin() ? '<div class="hint" style="font-size:12.5px">' + (mem.length ? 'Team: ' + h(mem.join(', ')) : 'Nobody on the team yet') + ' · ' + h(assignLabel(p.assign)) + '</div>' : (p.brief ? '<p class="brief"><strong>Brief:</strong> ' + h(p.brief) + '</p>' : '')) +
         '<div class="card-actions"><button class="btn btn-blue" data-act="viewPage" data-v="' + h(p.slug) + '">View leads</button>' +
         '<button class="btn btn-line" data-act="sharePage" data-v="' + h(p.slug) + '">' + I.share + 'Share</button>' +
@@ -537,7 +538,7 @@
       slug: '', name: '', status: 'Live', start: '', end: '', headline: '', subtext: '', cover: '', logo: '', color: '#002F61', button: 'Send my enquiry',
       paxLabel: 'Number of guests', paxOptions: 'Less than 50\n50 - 100\n100 - 200\n200+', emailRequired: true, thanksTitle: 'Thank you!',
       thanksText: 'We’ve received your details and our team will be in touch shortly.', whatsapp: '', privacy: 'By sending this form you agree that our team may contact you about your enquiry.',
-      assign: 'Round robin', alertEmails: '', pixel: '', ga4: '', brief: ''
+      assign: 'Unassigned', alertEmails: '', pixel: '', ga4: '', brief: ''
     };
     S.sheet = { type: 'pageEdit', fresh: true, isNew: !p, f: f, members: p ? membersOf(p.slug) : [], slugTouched: !!p, tab: 'edit', uploading: '' };
     render();
@@ -560,7 +561,7 @@
   }
   function pageFormHtml() {
     var s = S.sheet, f = s.f, people = D().users.filter(function (u) { return u.active && u.role !== 'Admin'; });
-    var assignOpts = [['Unassigned', 'Leave unassigned'], ['Round robin', 'Share in turn among the team']].concat(people.map(function (u) { return [u.name, 'Always ' + u.name]; }));
+    var assignOpts = [['Unassigned', 'Nobody – leave unassigned']].concat(people.map(function (u) { return [u.name, u.name]; })).concat([['Round robin', 'Share in turn among the team']]);
     var form = '<div class="pf">' +
       '<section class="box"><h3 class="pf-h">Page</h3>' +
       pf('name', 'Page name (for your team)', { ph: 'e.g. Winter Weddings 2027' }) +
@@ -593,7 +594,7 @@
       '<div class="fld"><span class="lbl">Who works these leads</span><div class="preset-row">' +
       (people.length ? people.map(function (u) { var on = s.members.indexOf(u.name) >= 0; return '<button class="toggle-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="pfMember" data-v="' + h(u.name) + '">' + (on ? '✓ ' : '+ ') + h(u.name) + '</button>'; }).join('') : '<span class="hint">Add team members in Team &amp; access first.</span>') +
       '</div><span class="hint">They see this page’s leads and get a notification for each new one.</span></div>' +
-      '<label class="fld" for="pf-assign"><span class="lbl">New leads</span><select id="pf-assign" class="inp" data-pf="assign">' + assignOpts.map(function (o) { return '<option value="' + h(o[0]) + '"' + (f.assign === o[0] ? ' selected' : '') + '>' + h(o[1]) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="fld" for="pf-assign"><span class="lbl">Assign new leads to</span><select id="pf-assign" class="inp" data-pf="assign">' + assignOpts.map(function (o) { return '<option value="' + h(o[0]) + '"' + (f.assign === o[0] ? ' selected' : '') + '>' + h(o[1]) + '</option>'; }).join('') + '</select><span class="hint">Pick a person and every new lead from this page goes straight to them. Choose Nobody and new leads stay unassigned.</span></label>' +
       pf('brief', 'Brief for the team (optional)', { area: true, ph: 'Offer, price per person, what to push…' }) +
       pf('alertEmails', 'Also email each new lead to (optional)', { type: 'email', ph: 'events@yourhotel.com, manager@yourhotel.com' }) + '</section>' +
 
@@ -721,7 +722,7 @@
     var slug = S.dashPage || '', me = D().me.name;
     var leads = leadsOf(slug).filter(function (l) { return l.status !== 'Duplicate' && l.status !== 'Spam' && (scope === 'team' || l.assigned === me); });
     var pages = slug ? [pageBy(slug)].filter(Boolean) : pagesAll();
-    var views = pages.reduce(function (a, p) { return a + (p.views || 0); }, 0);
+    var views = pages.reduce(function (a, p) { return a + (p.people || 0); }, 0);
     var closed = closedList(), n = leads.length;
     function cnt(fn) { return leads.filter(fn).length; }
     var k = {
@@ -772,7 +773,7 @@
     return head + '<div class="page">' +
       '<div class="kpis">' +
       '<div class="kpi dark"><b>' + k.total + '</b><span>Leads</span></div>' +
-      (scope === 'team' ? '<div class="kpi"><b>' + views.toLocaleString() + '</b><span>Page visits · ' + pct(k.total, views) + ' became leads</span></div>' : '') +
+      (scope === 'team' ? '<div class="kpi"><b>' + views.toLocaleString() + '</b><span>People who opened the page · ' + pct(k.total, views) + ' became leads</span></div>' : '') +
       '<div class="kpi"><b>' + k.newl + '</b><span>New · ' + share(k.newl) + '</span></div>' +
       '<div class="kpi"><b>' + k.prog + '</b><span>In progress</span></div>' +
       '<div class="kpi won"><b>' + k.won + '</b><span>Booked · ' + pct(k.won, n) + '</span></div>' +
@@ -784,7 +785,7 @@
       '<section class="box"><h2 class="lbl" style="font-size:13px">Where leads came from</h2>' + bars(group(srcLabel, 8), function (s) { return { Instagram: '#9B2242', Facebook: '#1877F2', Google: '#06937E', 'QR code': '#14171F', WhatsApp: '#128C4B' }[s] || '#686B8C'; }) + '</section>' +
       '<section class="box"><h2 class="lbl" style="font-size:13px">Number of guests</h2>' + bars(group(function (l) { return l.pax; }, 0, paxOrder), '#007293') + '</section>' +
       '</div>' +
-      (scope === 'team' && pages.length ? '<section class="box"><h2 class="lbl" style="font-size:13px">Landing pages</h2><div class="scroll-x"><table class="tbl" style="min-width:520px"><thead><tr><th>Page</th><th class="num">Visits</th><th class="num">Leads</th><th class="num">Visit → lead</th><th class="num">Booked</th><th class="num">Lead → booked</th></tr></thead><tbody>' + pageRows + '</tbody></table></div></section>' : '') +
+      (scope === 'team' && pages.length ? '<section class="box"><h2 class="lbl" style="font-size:13px">Landing pages</h2><div class="scroll-x"><table class="tbl" style="min-width:520px"><thead><tr><th>Page</th><th class="num">People</th><th class="num">Leads</th><th class="num">People → lead</th><th class="num">Booked</th><th class="num">Lead → booked</th></tr></thead><tbody>' + pageRows + '</tbody></table></div></section>' : '') +
       (scope === 'team' && teamTable ? '<section class="box"><h2 class="lbl" style="font-size:13px">Team performance</h2><div class="scroll-x"><table class="tbl" style="min-width:480px"><thead><tr><th>Team member</th><th class="num">Leads</th><th class="num">New</th><th class="num">In progress</th><th class="num">Booked</th><th class="num">Lost</th></tr></thead><tbody>' + teamTable + '</tbody></table></div></section>' : '') +
       '</div>';
   }
@@ -1236,6 +1237,9 @@
   }
 
   document.addEventListener('click', function (e) {
+    // pressing Call moves a new lead to Contacted (the phone app still opens)
+    var cl = e.target.closest('[data-call]');
+    if (cl) { var cLead = findLead(cl.getAttribute('data-call')); if (cLead && /^New/.test(cLead.status)) setTimeout(function () { saveLead(cLead.id, { status: 'Contacted' }, 'Marked Contacted'); }, 0); }
     var stop = e.target.closest('[data-stop]'); if (stop) return;
     var el = e.target.closest('[data-act]'); if (!el) return;
     var fn = ACT[el.dataset.act]; if (!fn) return;

@@ -99,7 +99,7 @@
     });
   }
   var H = {
-    page: function (x, b) { var p = x.pages.filter(function (y) { return y.slug === b.slug; })[0]; if (!p) return { missing: true }; if (!b.preview) x.views[p.slug] = (x.views[p.slug] || 0) + 1; return { page: pub(p) }; },
+    page: function (x, b) { var p = x.pages.filter(function (y) { return y.slug === b.slug; })[0]; if (!p) return { missing: true }; if (!b.preview) { x.views[p.slug] = (x.views[p.slug] || 0) + 1; x.people = x.people || {}; if (b.u) x.people[p.slug] = (x.people[p.slug] || 0) + 1; } return { page: pub(p) }; },
     submit: function (x, b) {
       var p = x.pages.filter(function (y) { return y.slug === b.slug; })[0];
       if (!p || state(p) !== 'live') throw new Error('This offer is closed. Thank you for your interest.');
@@ -130,7 +130,7 @@
         me: { name: u.name, role: u.role, team: u.team, pages: isAdmin ? ['ALL'] : u.pages, extId: slug(u.name) },
         pages: vis.map(function (p) {
           var o = pub(p), mine = leads.filter(function (l) { return l.page === p.slug; });
-          o.brief = p.brief; o.assign = p.assign; o.alertEmails = isAdmin ? p.alertEmails : ''; o.createdAt = p.createdAt; o.views = x.views[p.slug] || 0;
+          o.brief = p.brief; o.assign = p.assign; o.alertEmails = isAdmin ? p.alertEmails : ''; o.createdAt = p.createdAt; o.views = x.views[p.slug] || 0; o.people = (x.people || {})[p.slug] || Math.round(o.views * 0.62);
           o.stats = { total: mine.length, won: mine.filter(function (l) { return l.status === 'Booking Confirmed' || l.status === 'Dined'; }).length, open: mine.filter(function (l) { return CLOSED.indexOf(l.status) < 0; }).length };
           return o;
         }),
