@@ -94,7 +94,7 @@
 
   // ───────── state ─────────
   var S = {
-    token: ls('token'), data: null, view: 'leads', page: '', filter: 'open', q: '', person: null, statusF: '',
+    token: ls('token'), data: null, view: 'leads', page: '', filter: 'all', q: '', person: null, statusF: '',
     touched: {}, dirty: false,
     selId: null, edit: null, sheet: null, dashScope: null, dashPage: '',
     login: { names: null, name: ls('lastName') || '', pin: '', stage: 'enter', first: '', msg: '', err: false, busy: false },
@@ -318,9 +318,7 @@
     var pb = pushBanner() + banner;
     var tools = (pb ? '<div class="page" style="padding-bottom:0">' + pb + '</div>' : '') +
       '<div class="tools-bar"><label class="search">' + I.search + '<input type="search" data-input="q" value="' + h(S.q) + '" placeholder="Search name, phone or email" aria-label="Search leads"></label>' +
-      '<div class="chips">' + chip('open', 'Open · ' + c.open) + chip('new', 'New · ' + c.newl) + chip('today', 'Due today · ' + c.today) + chip('over', 'Overdue · ' + c.over, true) +
-      (c.fresh ? chip('fresh', 'Just added · ' + c.fresh) : '') + chip('ret', 'Returning · ' + c.ret) + chip('closed', 'Closed · ' + c.closed) + chip('all', 'All · ' + c.all) +
-      statusSelect() + (pagesAll().length > 1 ? pageSelect(S.page, 'pageF', 'sel-inline') : '') + '</div></div>';
+      '<div class="chips">' + chip('all', 'All · ' + c.all) + statusSelect() + (pagesAll().length > 1 ? pageSelect(S.page, 'pageF', 'sel-inline') : '') + '</div></div>';
     var body;
     if (!pagesAll().length) body = '<div class="page"><div class="empty"><strong>No landing pages yet</strong>' + (isAdmin() ? 'Create your first page in the Pages tab. Its leads will appear here.' : 'Your admin will give you access to a landing page.') + '</div></div>';
     else if (isDesktop()) {
@@ -1108,6 +1106,7 @@
     ]
   };
   function afterHoursCheck(force) {
+    if (!force) return;   // Lead Studio: F&B bookings come in any time, so no after-hours message
     var now = new Date(), hr = now.getHours(), day = now.getDay();
     var start = C.WORK_START_HOUR == null ? 8 : C.WORK_START_HOUR, end = C.WORK_END_HOUR == null ? 19 : C.WORK_END_HOUR;
     var weekend = (C.WEEKEND_DAYS || [6, 0]).indexOf(day) >= 0;
@@ -1142,7 +1141,7 @@
   // ───────── events ─────────
   var ACT = {
     nav: function (el) { S.view = el.dataset.v; S.sheet = null; window.scrollTo(0, 0); render(); },
-    filter: function (el) { S.filter = S.filter === el.dataset.v && el.dataset.v !== 'open' ? 'open' : el.dataset.v; S.statusF = ''; render(); },
+    filter: function (el) { S.filter = S.filter === el.dataset.v ? 'all' : el.dataset.v; S.statusF = ''; render(); },
     pickPhoto: function (el) { pickPhoto(el.dataset.user); },
     removePhoto: function (el) { if (confirm('Remove this photo?')) savePhoto(el.dataset.user, ''); },
     backLive: function () { S.page = ''; S.selId = null; window.scrollTo(0, 0); render(); },
@@ -1166,7 +1165,7 @@
       d.setHours(10, 0, 0, 0);
       saveLead(id, { followUp: d.toISOString() }, 'Reminder set for ' + fuLabel(d.toISOString()));
     },
-    viewPage: function (el) { S.page = el.dataset.v; S.view = 'leads'; S.filter = 'open'; S.statusF = ''; S.person = ''; S.selId = null; window.scrollTo(0, 0); render(); },
+    viewPage: function (el) { S.page = el.dataset.v; S.view = 'leads'; S.filter = 'all'; S.statusF = ''; S.person = ''; S.selId = null; window.scrollTo(0, 0); render(); },
     pageForm: function (el) { pageForm(el.dataset.v || ''); },
     savePage: savePage,
     pfStatus: function (el) { S.sheet.f.status = el.dataset.v; rerenderKeepScroll(); },
@@ -1278,7 +1277,7 @@
     if (c === 'dashPage') { S.dashPage = t.value; render(); }
     else if (c === 'pageF') { S.page = t.value; S.selId = null; render(); }
     else if (c === 'person') { S.person = t.value; S.selId = null; window.scrollTo(0, 0); render(); }
-    else if (c === 'statusF') { S.statusF = t.value; if (t.value) S.filter = 'all'; else if (S.filter === 'all') S.filter = 'open'; render(); }
+    else if (c === 'statusF') { S.statusF = t.value; S.filter = 'all'; render(); }
     else if (c === 'loginName') {
       var L = S.login; L.name = t.value; L.pin = ''; L.msg = ''; L.err = false; L.first = '';
       var n = (L.names || []).filter(function (x) { return x.name === L.name; })[0];
