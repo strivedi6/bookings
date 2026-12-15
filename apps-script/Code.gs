@@ -148,6 +148,7 @@ var API = {
         source: safe_(String(r.utm_source || '').slice(0, 80)), medium: safe_(String(r.utm_medium || '').slice(0, 80)),
         campaign: safe_(String(r.utm_campaign || '').slice(0, 120)), referrer: safe_(String(r.ref || '').slice(0, 200))
       };
+      textColumns_(t);
       appendRow_(t, lead);
     } finally { lock.releaseLock(); }
     if (lead.status === 'New Lead') alertNewLead_(pg, lead);
@@ -344,11 +345,25 @@ function payload_(u) {
 }
 function withData_(session, u) { session.data = payload_(u); return session; }
 
+// Google Sheets turns answers like "3 - 4" into a date (4 March). Turn such a date back into "3 - 4".
+function paxText_(v) {
+  if (v instanceof Date && !isNaN(v)) return (v.getMonth() + 1) + ' - ' + v.getDate();
+  return String(v == null ? '' : v);
+}
+// Columns the public fills in are kept as plain text, so the sheet never turns them into dates or rounded numbers
+function textColumns_(t) {
+  var p = PropertiesService.getScriptProperties();
+  if (p.getProperty('LEAD_TEXT_COLS') === '2') return;
+  ['id', 'mobile', 'pax', 'package', 'source', 'medium', 'campaign', 'name', 'email'].forEach(function (k) {
+    if (t.map[k] !== undefined) t.sh.getRange(1, t.map[k] + 1, t.sh.getMaxRows(), 1).setNumberFormat('@');
+  });
+  p.setProperty('LEAD_TEXT_COLS', '2');
+}
 function leadOut_(l) {
   var rec = asDate_(l.received);
   return {
     id: l.id, page: l.page, name: String(l.name || '').trim() || '(no name)', mobile: String(l.mobile || ''), email: String(l.email || ''),
-    pax: String(l.pax || ''), package: String(l.package || ''), status: String(l.status || '').trim() || 'New Lead', assigned: String(l.assigned || '').trim(),
+    pax: paxText_(l.pax), package: String(l.package || ''), status: String(l.status || '').trim() || 'New Lead', assigned: String(l.assigned || '').trim(),
     comments: String(l.comments || ''), followUp: iso_(l.followUp), addedAt: iso_(rec), date: rec ? dayKey_(rec) : '',
     source: String(l.source || ''), medium: String(l.medium || ''), campaign: String(l.campaign || ''), referrer: String(l.referrer || ''),
     updatedAt: iso_(l.updatedAt), updatedBy: String(l.updatedBy || '')
