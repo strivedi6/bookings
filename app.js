@@ -365,7 +365,7 @@
     return '<div class="due later">Received ' + h(shortDate(l.date)) + ' · ' + h(srcLabel(l)) + '</div>';
   }
   function metaLine(l) {
-    return [pagesAll().length > 1 ? pageName(l.page) : '', l.pax ? l.pax + ' guests' : ''].filter(Boolean).map(h).join(' · ');
+    return [pagesAll().length > 1 ? pageName(l.page) : '', l.pax ? l.pax + ' guests' : '', l.package || ''].filter(Boolean).map(h).join(' · ');
   }
   function contactLinks(l, small) {
     var d = digits(l.mobile);
@@ -456,7 +456,7 @@
       (validEmail(l.email) ? '<a class="btn btn-line" href="mailto:' + h(l.email.trim()) + '">' + I.mail + 'Email</a>' : '<span class="btn btn-line" aria-disabled="true" style="opacity:.5">' + I.mail + 'Email</span>') +
       '</div>' +
       '<div class="grid2">' +
-      kv('Guests', l.pax || '—') + kv('Came from', srcLabel(l) + (l.campaign ? ' · ' + l.campaign : ''), 'sec') +
+      kv('Guests', l.pax || '—') + (l.package ? kv('Package', l.package) : '') + kv('Came from', srcLabel(l) + (l.campaign ? ' · ' + l.campaign : ''), 'sec') +
       kv('Mobile', d ? prettyPhone(l.mobile) : (l.mobile || '—'), 'full sec') + kv('Email', l.email || '—', 'full') + '</div>' +
       '<div class="box"><label class="lbl" for="ed-status">Status</label><select id="ed-status" class="inp" data-edit="status">' +
       statuses.map(function (s) { return '<option' + (s === l.status ? ' selected' : '') + '>' + h(s) + '</option>'; }).join('') + '</select>' +
@@ -511,7 +511,7 @@
         '<p class="hint" style="margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + h(p.headline || '') + '</p></div></div>' +
         '<div class="link-row"><span>' + I.link + '<span class="url">' + h(shortUrl(p.slug)) + '</span></span><button class="linkish" data-act="copyLink" data-v="' + h(p.slug) + '">Copy</button></div>' +
         '<div class="mini-stats"><div><b>' + (p.people || 0).toLocaleString() + '</b><span>People</span></div><div><b>' + st.total + '</b><span>Leads</span></div><div><b>' + pct(st.total, p.people) + '</b><span>Conversion</span></div><div><b>' + st.won + '</b><span>Booked</span></div></div>' +
-        '<div class="hint" style="font-size:12.5px">' + (p.views || 0).toLocaleString() + ' page opens in total (incl. repeat visits)</div>' +
+        '<div class="hint" style="font-size:12.5px">' + (p.starts ? p.starts.toLocaleString() + ' started the form · ' : '') + (p.views || 0).toLocaleString() + ' page opens in total (incl. repeat visits)</div>' +
         (isAdmin() ? '<div class="hint" style="font-size:12.5px">' + (mem.length ? 'Team: ' + h(mem.join(', ')) : 'Nobody on the team yet') + ' · ' + h(assignLabel(p.assign)) + '</div>' : (p.brief ? '<p class="brief"><strong>Brief:</strong> ' + h(p.brief) + '</p>' : '')) +
         '<div class="card-actions"><button class="btn btn-blue" data-act="viewPage" data-v="' + h(p.slug) + '">View leads</button>' +
         '<button class="btn btn-line" data-act="sharePage" data-v="' + h(p.slug) + '">' + I.share + 'Share</button>' +
@@ -532,11 +532,12 @@
     var p = slug ? pageBy(slug) : null;
     var f = p ? {
       slug: p.slug, name: p.name, status: p.status || 'Live', start: p.start || '', end: p.end || '', headline: p.headline, subtext: p.subtext, cover: p.cover, logo: p.logo,
-      color: p.color || '#002F61', button: p.button, paxLabel: p.paxLabel, paxOptions: (p.paxOptions || []).join('\n'), emailRequired: p.emailRequired !== false,
+      color: p.color || '#002F61', button: p.button, paxLabel: p.paxLabel, paxOptions: (p.paxOptions || []).join('\n'), emailMode: p.emailMode || (p.emailRequired === false ? 'optional' : 'required'),
+      eyebrow: p.eyebrow || '', details: p.details || '', packages: p.packagesText != null ? p.packagesText : typeof p.packages === 'string' ? p.packages : (p.packages || []).map(function (k) { return [k.name, k.price, k.was].filter(String).join(' | '); }).join('\n'), offerNote: p.offerNote || '', buttonNote: p.buttonNote || '',
       thanksTitle: p.thanksTitle, thanksText: p.thanksText, whatsapp: p.whatsapp, privacy: p.privacy, assign: p.assign || 'Unassigned', alertEmails: p.alertEmails, pixel: p.pixel, ga4: p.ga4, brief: p.brief
     } : {
       slug: '', name: '', status: 'Live', start: '', end: '', headline: '', subtext: '', cover: '', logo: '', color: '#002F61', button: 'Send my enquiry',
-      paxLabel: 'Number of guests', paxOptions: 'Less than 50\n50 - 100\n100 - 200\n200+', emailRequired: true, thanksTitle: 'Thank you!',
+      paxLabel: 'Number of guests', paxOptions: '2\n3 - 4\n5 - 6\n7+', emailMode: 'optional', eyebrow: '', details: '', packages: '', offerNote: '', buttonNote: 'Our team will contact you shortly to confirm your booking.', thanksTitle: 'Thank you!',
       thanksText: 'We’ve received your details and our team will be in touch shortly.', whatsapp: '', privacy: 'By sending this form you agree that our team may contact you about your enquiry.',
       assign: 'Unassigned', alertEmails: '', pixel: '', ga4: '', brief: ''
     };
@@ -578,17 +579,27 @@
       '<label class="sw custom" aria-label="Pick any colour"><input type="color" data-pf="color" value="' + h(f.color) + '"><span>+</span></label></div><span class="hint">Used for the button and the selected guest option.</span></div></section>' +
 
       '<section class="box"><h3 class="pf-h">Words</h3>' +
-      pf('headline', 'Headline', { ph: 'Your winter wedding, beautifully planned' }) +
-      pf('subtext', 'Intro text', { area: true, ph: 'Packages, prices, what makes this offer special…' }) +
+      pf('eyebrow', 'Small label above the headline (optional)', { ph: 'Limited-time flash sale' }) +
+      pf('headline', 'Headline', { ph: '30% off Christmas Eve Dinner' }) +
+      pf('details', 'Date, time & venue (optional)', { ph: 'The Gourmet Yard · 24 Dec · 7:00 – 10:30 PM' }) +
+      pf('subtext', 'Intro text (keep it to one or two lines)', { area: true, ph: 'Your festive dinner, now at an exclusive price.' }) + '</section>' +
+
+      '<section class="box"><h3 class="pf-h">Offer</h3>' +
+      pf('packages', 'Packages & prices (optional, one per line)', { area: true, rows: 3, ph: 'Soft Package | AED 139 | AED 199\nHouse Package | AED 209 | AED 299', hint: 'Name | price | old price. The old price shows crossed out. With two or more packages, guests can also pick one in the form.' }) +
+      pf('offerNote', 'Deadline or urgency line (optional)', { ph: '30% off for bookings made 14 – 20 Dec' }) + '</section>' +
+
+      '<section class="box"><h3 class="pf-h">Form</h3>' +
       pf('paxLabel', 'Guests question', { ph: 'Number of guests' }) +
       pf('paxOptions', 'Guest options (one per line)', { area: true, rows: 4, ph: 'Less than 50\n50 - 100\n100 - 200\n200+' }) +
-      '<label class="toggle-row"><span><strong>Email is required</strong><span class="hint">Name and mobile are always required.</span></span><input type="checkbox" data-pf="emailRequired"' + (f.emailRequired ? ' checked' : '') + '></label>' +
-      pf('button', 'Button text', { ph: 'Send my enquiry' }) +
+      '<div class="fld"><span class="lbl">Email</span><div class="seg light">' + [['required', 'Required'], ['optional', 'Optional'], ['hidden', 'Don’t ask']].map(function (t) { return '<button data-act="pfEmail" data-v="' + t[0] + '" class="' + (f.emailMode === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+      '<span class="hint">Name and mobile are always asked. Fewer fields usually means more people finish the form.</span></div>' +
+      pf('button', 'Button text', { ph: 'Request my table' }) +
+      pf('buttonNote', 'Reassurance under the button (optional)', { ph: 'Our team will contact you shortly to confirm your booking.' }) +
       pf('privacy', 'Small print under the button (optional)', { area: true, rows: 2 }) + '</section>' +
 
       '<section class="box"><h3 class="pf-h">After sending</h3>' +
       pf('thanksTitle', 'Thank-you title', { ph: 'Thank you!' }) + pf('thanksText', 'Thank-you message', { area: true }) +
-      pf('whatsapp', 'WhatsApp button number (optional)', { mode: 'tel', ph: '+971 50 000 0000', hint: 'Adds a “Chat with us on WhatsApp” button to the thank-you screen.' }) + '</section>' +
+      pf('whatsapp', 'WhatsApp number (optional)', { mode: 'tel', ph: '+971 50 000 0000', hint: 'Adds “Prefer WhatsApp? Chat with us” under the form and a WhatsApp button on the thank-you screen.' }) + '</section>' +
 
       '<section class="box"><h3 class="pf-h">Team</h3>' +
       '<div class="fld"><span class="lbl">Who works these leads</span><div class="preset-row">' +
@@ -611,7 +622,8 @@
   function formPage() {
     var f = S.sheet.f;
     return { slug: f.slug, name: f.name, state: 'live', headline: f.headline, subtext: f.subtext, cover: f.cover, logo: f.logo, color: f.color, button: f.button,
-      paxLabel: f.paxLabel, paxOptions: String(f.paxOptions || '').split(/\s*[\n,]\s*/).filter(String), emailRequired: !!f.emailRequired,
+      paxLabel: f.paxLabel, paxOptions: String(f.paxOptions || '').split(/\s*[\n,]\s*/).filter(String), emailMode: f.emailMode, emailRequired: f.emailMode === 'required',
+      eyebrow: f.eyebrow, details: f.details, packages: f.packages, offerNote: f.offerNote, buttonNote: f.buttonNote,
       thanksTitle: f.thanksTitle, thanksText: f.thanksText, whatsapp: f.whatsapp, privacy: f.privacy };
   }
   var pvTimer;
@@ -1172,6 +1184,7 @@
     pageForm: function (el) { pageForm(el.dataset.v || ''); },
     savePage: savePage,
     pfStatus: function (el) { S.sheet.f.status = el.dataset.v; rerenderKeepScroll(); },
+    pfEmail: function (el) { S.sheet.f.emailMode = el.dataset.v; rerenderKeepScroll(); },
     pfColor: function (el) { S.sheet.f.color = el.dataset.v; rerenderKeepScroll(); },
     pfMember: function (el) { var m = S.sheet.members, n = el.dataset.v, i = m.indexOf(n); if (i >= 0) m.splice(i, 1); else m.push(n); rerenderKeepScroll(); },
     pfUpload: function (el) { pickImage(el.dataset.v); },

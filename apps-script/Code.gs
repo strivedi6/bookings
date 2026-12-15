@@ -32,11 +32,12 @@ var PAGE_COLS = [['slug', 'Slug'], ['name', 'Name'], ['status', 'Status'], ['sta
   ['button', 'Button'], ['paxLabel', 'Guests Question'], ['paxOptions', 'Guests Options'], ['emailRequired', 'Email Required'],
   ['thanksTitle', 'Thank You Title'], ['thanksText', 'Thank You Text'], ['whatsapp', 'WhatsApp'], ['privacy', 'Privacy Note'],
   ['assign', 'Assign'], ['alertEmails', 'Alert Emails'], ['pixel', 'Meta Pixel'], ['ga4', 'GA4'], ['brief', 'Team Brief'],
+  ['eyebrow', 'Eyebrow'], ['details', 'Event Details'], ['packages', 'Packages'], ['offerNote', 'Offer Note'], ['buttonNote', 'Button Note'],
   ['createdAt', 'Created At'], ['createdBy', 'Created By'], ['updatedAt', 'Updated At']];
 var LEAD_COLS = [['id', 'Lead ID'], ['received', 'Received'], ['page', 'Page'], ['name', 'Name'], ['mobile', 'Mobile'],
   ['email', 'Email'], ['pax', 'Guests'], ['status', 'Status'], ['assigned', 'Assigned'], ['comments', 'Comments'],
   ['followUp', 'Follow-up At'], ['reminderSent', 'Reminder Sent'], ['source', 'Source'], ['medium', 'Medium'],
-  ['campaign', 'Campaign'], ['referrer', 'Referrer'], ['updatedAt', 'Updated At'], ['updatedBy', 'Updated By']];
+  ['campaign', 'Campaign'], ['referrer', 'Referrer'], ['updatedAt', 'Updated At'], ['updatedBy', 'Updated By'], ['package', 'Package']];
 var USER_COLS = [['name', 'Name'], ['role', 'Role'], ['team', 'Team'], ['pages', 'Pages'], ['email', 'Email'], ['active', 'Active'],
   ['pinHash', 'PIN Hash'], ['pinSalt', 'PIN Salt'], ['pinSetAt', 'PIN Set At'], ['photo', 'Photo']];
 
@@ -97,7 +98,8 @@ var API = {
   // public: one visit to a landing page, sent in the background once the page is showing
   view: function (r) {
     var slug = String(r.slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
-    if (slug) countView_(slug, String(r.u) === '1');
+    if (slug && r.kind === 'start') countStart_(slug);
+    else if (slug) countView_(slug, String(r.u) === '1');
     return {};
   },
 
@@ -113,12 +115,15 @@ var API = {
     var name = String(r.name || '').replace(/\s+/g, ' ').trim();
     var mobile = String(r.mobile || '').replace(/[^\d]/g, '');
     var email = String(r.email || '').trim().toLowerCase();
-    var pax = String(r.pax || '').trim();
+    var pax = String(r.pax || '').trim(), emode = emailMode_(pg), pkg = String(r.package || '').trim();
+    if (emode === 'hidden') email = '';
     if (name.length < 2 || name.length > 80) throw new Error('Please enter your full name.');
     if (mobile.length < 7 || mobile.length > 15) throw new Error('Please enter a valid mobile number.');
-    if ((email || isTrue_(pg.emailRequired)) && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Error('Please enter a valid email address.');
+    if ((email || emode === 'required') && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Error('Please enter a valid email address.');
     var opts = paxOptions_(pg);
     if (opts.length && opts.indexOf(pax) < 0) throw new Error('Please choose the number of guests.');
+    var pkgNames = packages_(pg).map(function (x) { return x.name; });
+    if (pkg && pkgNames.indexOf(pkg) < 0 && pkg !== 'Not decided yet') pkg = '';
     // the same person pressing submit twice in a row is one lead
     var cache = CacheService.getScriptCache(), quick = 'SUB_' + slug + '_' + mobile.slice(-9) + '_' + slug_(name);
     if (cache.get(quick)) return { thanks: true };
@@ -137,7 +142,7 @@ var API = {
       var assigned = (dupOf || spam) ? '' : pickAssignee_(pg);
       lead = {
         id: 'L' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), received: now, page: slug,
-        name: safe_(name), mobile: mobile, email: safe_(email), pax: safe_(pax),
+        name: safe_(name), mobile: mobile, email: safe_(email), pax: safe_(pax), package: safe_(pkg),
         status: spam ? 'Spam' : (dupOf ? 'Duplicate' : 'New Lead'), assigned: assigned,
         comments: spam ? 'Held back by the spam check: ' + spam : (dupOf ? 'Duplicate of ' + dupOf.id + ' (' + dupOf.name + ')' : ''),
         source: safe_(String(r.utm_source || '').slice(0, 80)), medium: safe_(String(r.utm_medium || '').slice(0, 80)),
@@ -229,10 +234,11 @@ var API = {
       if (!r.isNew && !existing) throw new Error('Page not found');
       var row = {};
       ['name', 'status', 'headline', 'subtext', 'cover', 'logo', 'color', 'button', 'paxLabel', 'paxOptions', 'thanksTitle',
-        'thanksText', 'whatsapp', 'privacy', 'assign', 'alertEmails', 'pixel', 'ga4', 'brief'].forEach(function (k) {
+        'thanksText', 'whatsapp', 'privacy', 'assign', 'alertEmails', 'pixel', 'ga4', 'brief', 'eyebrow', 'details', 'packages', 'offerNote', 'buttonNote'].forEach(function (k) {
         if (p[k] !== undefined) row[k] = safe_(p[k]);
       });
-      if (p.emailRequired !== undefined) row.emailRequired = !!p.emailRequired;
+      if (p.emailMode !== undefined) row.emailRequired = { required: 'Required', optional: 'Optional', hidden: 'Hidden' }[p.emailMode] || 'Required';
+      else if (p.emailRequired !== undefined) row.emailRequired = !!p.emailRequired;
       if (p.start !== undefined) row.start = p.start ? asDate_(p.start) : '';
       if (p.end !== undefined) row.end = p.end ? asDate_(p.end) : '';
       row.updatedAt = new Date();
@@ -316,7 +322,8 @@ function payload_(u) {
   var outPages = visible.map(function (p) {
     var o = publicPage_(p);
     o.brief = p.brief || ''; o.assign = p.assign || ''; o.alertEmails = isAdmin ? (p.alertEmails || '') : '';
-    o.createdAt = iso_(p.createdAt); o.views = views['V_' + p.slug] || 0; o.people = views['U_' + p.slug] || 0;
+    o.createdAt = iso_(p.createdAt); o.views = views['V_' + p.slug] || 0; o.people = views['U_' + p.slug] || 0; o.starts = views['F_' + p.slug] || 0;
+    o.packagesText = String(p.packages || ''); o.emailMode = emailMode_(p);
     var mine = leads.filter(function (l) { return l.page === p.slug; });
     o.stats = { total: mine.length, won: mine.filter(function (l) { return WON.indexOf(l.status) >= 0; }).length,
       open: mine.filter(function (l) { return CLOSED.indexOf(l.status) < 0; }).length };
@@ -341,7 +348,7 @@ function leadOut_(l) {
   var rec = asDate_(l.received);
   return {
     id: l.id, page: l.page, name: String(l.name || '').trim() || '(no name)', mobile: String(l.mobile || ''), email: String(l.email || ''),
-    pax: String(l.pax || ''), status: String(l.status || '').trim() || 'New Lead', assigned: String(l.assigned || '').trim(),
+    pax: String(l.pax || ''), package: String(l.package || ''), status: String(l.status || '').trim() || 'New Lead', assigned: String(l.assigned || '').trim(),
     comments: String(l.comments || ''), followUp: iso_(l.followUp), addedAt: iso_(rec), date: rec ? dayKey_(rec) : '',
     source: String(l.source || ''), medium: String(l.medium || ''), campaign: String(l.campaign || ''), referrer: String(l.referrer || ''),
     updatedAt: iso_(l.updatedAt), updatedBy: String(l.updatedBy || '')
@@ -378,13 +385,27 @@ function pageState_(p) {
   if (p.end && dayKey_(asDate_(p.end)) < today) return 'ended';
   return 'live';
 }
+// Email field: "Required", "Optional" or "Hidden" (older pages hold TRUE/FALSE)
+function emailMode_(p) {
+  var v = String(p.emailRequired == null ? '' : p.emailRequired).trim().toLowerCase();
+  if (v === 'hidden') return 'hidden';
+  return (v === 'required' || isTrue_(p.emailRequired)) ? 'required' : 'optional';
+}
+// Packages: one per line, "Name | price | old price" (the old price is optional)
+function packages_(p) {
+  return String(p.packages || '').split(/\n/).map(function (line) {
+    var b = line.split('|').map(function (s) { return s.trim(); });
+    return b[0] ? { name: b[0], price: b[1] || '', was: b[2] || '' } : null;
+  }).filter(Boolean).slice(0, 6);
+}
 function paxOptions_(p) { return String(p.paxOptions || '').split(/\s*[,\n]\s*/).map(function (s) { return s.trim(); }).filter(String); }
 function publicPage_(p) {
   return {
     slug: p.slug, name: p.name || '', state: pageState_(p), status: p.status || 'Live',
     start: p.start ? dayKey_(asDate_(p.start)) : '', end: p.end ? dayKey_(asDate_(p.end)) : '',
     headline: p.headline || '', subtext: p.subtext || '', cover: p.cover || '', logo: p.logo || '', color: p.color || '#002F61',
-    button: p.button || '', paxLabel: p.paxLabel || '', paxOptions: paxOptions_(p), emailRequired: isTrue_(p.emailRequired),
+    button: p.button || '', paxLabel: p.paxLabel || '', paxOptions: paxOptions_(p), emailRequired: emailMode_(p) === 'required', emailMode: emailMode_(p),
+    eyebrow: p.eyebrow || '', details: p.details || '', packages: packages_(p), offerNote: p.offerNote || '', buttonNote: p.buttonNote || '',
     thanksTitle: p.thanksTitle || '', thanksText: p.thanksText || '', whatsapp: String(p.whatsapp || '').replace(/[^\d]/g, ''),
     privacy: p.privacy || '', pixel: String(p.pixel || '').replace(/[^\d]/g, ''), ga4: String(p.ga4 || '').replace(/[^\w-]/g, '')
   };
@@ -427,9 +448,16 @@ function countView_(slug, first) {
   }
   finally { lock.releaseLock(); }
 }
+// someone tapped into the form (first field) – shows how many people started filling it in
+function countStart_(slug) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(1500)) return;
+  try { var p = PropertiesService.getScriptProperties(), k = 'F_' + slug; p.setProperty(k, String(Number(p.getProperty(k) || 0) + 1)); }
+  finally { lock.releaseLock(); }
+}
 function viewCounts_() {
   var all = PropertiesService.getScriptProperties().getProperties(), out = {};
-  Object.keys(all).forEach(function (k) { if (k.indexOf('V_') === 0 || k.indexOf('U_') === 0) out[k] = Number(all[k]) || 0; });
+  Object.keys(all).forEach(function (k) { if (/^[VUF]_/.test(k)) out[k] = Number(all[k]) || 0; });
   return out;
 }
 function imageFolder_() {
@@ -444,7 +472,7 @@ function imageFolder_() {
 function alertNewLead_(pg, lead) {
   var members = pageMembers_(pg.slug);
   var title = 'New lead · ' + pg.name;
-  var body = lead.name + (lead.pax ? ' · ' + lead.pax : '') + (lead.assigned ? ' · assigned to ' + lead.assigned.split(' ')[0] : '');
+  var body = lead.name + (lead.pax ? ' · ' + lead.pax : '') + (lead.package ? ' · ' + lead.package : '') + (lead.assigned ? ' · assigned to ' + lead.assigned.split(' ')[0] : '');
   var others = members.filter(function (n) { return n !== lead.assigned; });
   if (others.length) notify_(others, title, body, link_('lead=' + lead.id));
   if (lead.assigned) notify_([lead.assigned], 'New lead for you · ' + pg.name, lead.name + (lead.pax ? ' · ' + lead.pax : ''), link_('lead=' + lead.id));
@@ -454,7 +482,7 @@ function alertNewLead_(pg, lead) {
       MailApp.sendEmail({
         to: to.join(','), subject: title + ' – ' + lead.name,
         htmlBody: '<p><b>' + esc_(lead.name) + '</b> just filled in <b>' + esc_(pg.name) + '</b>.</p><p>Mobile: +' + esc_(lead.mobile) +
-          '<br>Email: ' + esc_(lead.email || '—') + '<br>Guests: ' + esc_(lead.pax || '—') + '<br>Assigned to: ' + esc_(lead.assigned || 'nobody yet') +
+          '<br>Email: ' + esc_(lead.email || '—') + '<br>Guests: ' + esc_(lead.pax || '—') + (lead.package ? '<br>Package: ' + esc_(lead.package) : '') + '<br>Assigned to: ' + esc_(lead.assigned || 'nobody yet') +
           (lead.source ? '<br>Source: ' + esc_(lead.source) : '') + '</p>' + (CFG.APP_URL ? '<p><a href="' + link_('lead=' + lead.id) + '">Open in ' + esc_(CFG.APP_NAME) + '</a></p>' : '')
       });
     } catch (e) { console.log('Email failed: ' + e); }

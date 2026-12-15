@@ -82,7 +82,8 @@
   function opts(p) { return String(p.paxOptions || '').split(/\s*[,\n]\s*/).filter(String); }
   function pub(p) {
     return { slug: p.slug, name: p.name, state: state(p), status: p.status, start: p.start, end: p.end, headline: p.headline, subtext: p.subtext, cover: p.cover, logo: p.logo,
-      color: p.color, button: p.button, paxLabel: p.paxLabel, paxOptions: opts(p), emailRequired: !!p.emailRequired, thanksTitle: p.thanksTitle, thanksText: p.thanksText,
+      color: p.color, button: p.button, paxLabel: p.paxLabel, paxOptions: opts(p), emailRequired: p.emailMode ? p.emailMode === 'required' : !!p.emailRequired, emailMode: p.emailMode || (p.emailRequired ? 'required' : 'optional'),
+      eyebrow: p.eyebrow || '', details: p.details || '', packages: p.packages || '', offerNote: p.offerNote || '', buttonNote: p.buttonNote || '', thanksTitle: p.thanksTitle, thanksText: p.thanksText,
       whatsapp: p.whatsapp, privacy: p.privacy, pixel: p.pixel, ga4: p.ga4 };
   }
   function user(x, n) { return x.users.filter(function (u) { return u.name.toLowerCase() === String(n || '').toLowerCase(); })[0]; }
@@ -110,7 +111,7 @@
       else if (p.assign && p.assign !== 'Unassigned') who = p.assign;
       var now = new Date();
       var dup = x.leads.some(function (l) { return l.page === p.slug && l.status !== 'Duplicate' && String(l.mobile).slice(-9) === String(b.mobile).slice(-9) && (now - new Date(l.addedAt)) < 60 * 864e5; });
-      x.leads.push({ id: 'D' + (x.leads.length + 1) + Math.random().toString(36).slice(2, 5), page: p.slug, name: b.name, mobile: b.mobile, email: b.email || '', pax: b.pax || '',
+      x.leads.push({ id: 'D' + (x.leads.length + 1) + Math.random().toString(36).slice(2, 5), page: p.slug, name: b.name, mobile: b.mobile, email: b.email || '', pax: b.pax || '', package: b.package || '',
         status: dup ? 'Duplicate' : 'New Lead', assigned: dup ? '' : who, comments: '', followUp: '', addedAt: now.toISOString(), date: dayKey(now),
         source: b.utm_source || '', medium: b.utm_medium || '', campaign: b.utm_campaign || '', referrer: b.ref || '' });
       return { thanks: true };

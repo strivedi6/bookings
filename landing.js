@@ -18,6 +18,19 @@
     '.lp-body.nologo{padding-top:26px}',
     '.lp h1{font-size:28px;line-height:1.15;letter-spacing:-.02em;margin:0;font-weight:750}',
     '.lp-sub{margin:0;color:var(--muted);font-size:16px;line-height:1.5;white-space:pre-line}',
+    '.lp-eyebrow{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--brand);background:color-mix(in srgb,var(--brand) 10%,#fff);padding:6px 12px;border-radius:999px;margin-bottom:-6px}',
+    '.lp-details{margin:-6px 0 0;font-size:15px;font-weight:650;color:var(--ink);display:flex;align-items:flex-start;gap:8px;white-space:pre-line}',
+    '.lp-details svg{flex:none;margin-top:1px;color:var(--brand)}',
+    '.lp-pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}',
+    '.lp-pk>div{border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}',
+    '.lp-pk b{font-size:14px;font-weight:650;color:var(--muted)}',
+    '.lp-pk strong{font-size:24px;letter-spacing:-.02em;color:var(--ink);line-height:1.2}',
+    '.lp-pk i{font-style:normal;font-size:14px;color:var(--muted)}',
+    '.lp-offer{display:flex;align-items:flex-start;gap:8px;background:#FFF6E0;color:#6B4A00;border-radius:14px;padding:11px 14px;font-size:14px;font-weight:600;line-height:1.45;white-space:pre-line}',
+    '.lp-offer svg{flex:none;margin-top:1px}',
+    '.lp-bnote{margin:-4px 0 0;text-align:center;font-size:14px;color:var(--muted);line-height:1.45;white-space:pre-line}',
+    '.lp-alt{display:flex;align-items:center;justify-content:center;gap:8px;height:50px;border-radius:16px;border:1.5px solid #BFE6CF;color:#0B7A3E;font-weight:700;font-size:15px;text-decoration:none;background:#F2FBF6}',
+    '.lp-alt small{font-weight:500;color:#3C7A57;font-size:14px}',
     '.lp-form{display:flex;flex-direction:column;gap:14px;margin-top:4px}',
     '.lp-f{display:flex;flex-direction:column;gap:6px}',
     '.lp-f>span{font-size:13px;font-weight:600;color:var(--muted)}',
@@ -85,6 +98,8 @@
     var m = String(url || '').match(/googleusercontent\.com\/d\/([\w-]+)/);
     return m ? 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w2000' : '';
   }
+  var CAL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+  var CLOCK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
   var TICK = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   var WA = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 10c.5 2 2 3.5 4 4l1.2-1.2 2 1-.6 1.8c-3.5 0-7-3.5-7-7l1.8-.6 1 2z"/></svg>';
 
@@ -97,8 +112,19 @@
       paxOptions: Array.isArray(p.paxOptions) ? p.paxOptions : String(p.paxOptions || '').split(/\s*[,\n]\s*/).filter(String),
       thanksTitle: p.thanksTitle || 'Thank you!',
       thanksText: p.thanksText || 'We’ve received your details and will be in touch shortly.',
-      privacy: p.privacy || ''
+      privacy: p.privacy || '',
+      packages: pkgList(p.packages),
+      emailMode: p.emailMode || (p.emailRequired === false ? 'optional' : 'required')
     };
+  }
+  // packages come as a list from the server, or as text lines "Name | price | old price" from the editor
+  function pkgList(v) {
+    if (Array.isArray(v)) return v.filter(function (x) { return x && x.name; });
+    return String(v || '').split(/\n/).map(function (line) { var b = line.split('|').map(function (x) { return x.trim(); }); return b[0] ? { name: b[0], price: b[1] || '', was: b[2] || '' } : null; }).filter(Boolean).slice(0, 6);
+  }
+  function offerHtml(p, d) {
+    return (d.packages.length ? '<div class="lp-pk">' + d.packages.map(function (k) { return '<div><b>' + h(k.name) + '</b>' + (k.price ? '<strong>' + h(k.price) + '</strong>' : '') + (k.was ? '<i>Was <s>' + h(k.was) + '</s></i>' : '') + '</div>'; }).join('') + '</div>' : '') +
+      (p.offerNote ? '<div class="lp-offer">' + CLOCK + '<span>' + h(p.offerNote) + '</span></div>' : '');
   }
 
   function coverHtml(p) {
@@ -115,12 +141,16 @@
       '<div class="lp-f"><span id="lp-tel-l">Mobile number</span><div class="lp-tel" role="group" aria-labelledby="lp-tel-l">' +
       '<select name="cc" aria-label="Country code" autocomplete="tel-country-code">' + CODES.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + ' ' + (c[0] ? '+' + c[0] : 'Other') + '</option>'; }).join('') + '</select>' +
       '<input name="mobile" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" placeholder="50 123 4567" required maxlength="20" aria-label="Mobile number"></div></div>' +
-      '<label class="lp-f"><span>Email' + (p.emailRequired === false ? ' (optional)' : '') + '</span><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="name@example.com" maxlength="120"' + (p.emailRequired === false ? '' : ' required') + '></label>' +
+      (d.emailMode === 'hidden' ? '' : '<label class="lp-f"><span>Email' + (d.emailMode === 'optional' ? ' (optional)' : '') + '</span><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="name@example.com" maxlength="120"' + (d.emailMode === 'optional' ? '' : ' required') + '></label>') +
       (d.paxOptions.length ? '<fieldset class="lp-f" style="border:0;padding:0;margin:0"><legend style="padding:0;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--muted)">' + h(d.paxLabel) + '</legend><div class="lp-pax">' +
         d.paxOptions.map(function (o, i) { return '<label><input type="radio" name="pax" value="' + h(o) + '"' + (i === 0 ? ' required' : '') + '><span>' + h(o) + '</span></label>'; }).join('') + '</div></fieldset>' : '') +
+      (d.packages.length > 1 ? '<fieldset class="lp-f" style="border:0;padding:0;margin:0"><legend style="padding:0;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--muted)">Preferred package</legend><div class="lp-pax">' +
+        d.packages.map(function (k) { return k.name + (k.price ? ' – ' + k.price : ''); }).concat(['Not decided yet']).map(function (o, i) { var val = i < d.packages.length ? d.packages[i].name : o; return '<label><input type="radio" name="package" value="' + h(val) + '"><span>' + h(o) + '</span></label>'; }).join('') + '</div></fieldset>' : '') +
       '<div class="lp-hp" aria-hidden="true"><label>Leave this empty<input name="lp_hp_x" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore></label></div>' +
       '<div class="lp-err" role="alert"></div>' +
       '<button class="lp-btn" type="submit">' + h(d.button) + '</button>' +
+      (p.buttonNote ? '<p class="lp-bnote">' + h(p.buttonNote) + '</p>' : '') +
+      (String(p.whatsapp || '').replace(/\D/g, '') ? '<a class="lp-alt" href="https://wa.me/' + String(p.whatsapp).replace(/\D/g, '') + '" target="_blank" rel="noopener" data-wa="1">' + WA + 'Prefer WhatsApp? <small>Chat with us</small></a>' : '') +
       (d.privacy ? '<p class="lp-privacy">' + h(d.privacy) + '</p>' : '') + '</form>';
   }
 
@@ -137,10 +167,13 @@
     root.innerHTML = '<div class="lp' + (opts.preview ? ' preview' : '') + (opts.narrow ? ' narrow' : '') + '" style="--brand:' + color + ';--on-brand:' + onColor(color) + '">' +
       '<div class="lp-wrap">' + coverHtml(p) + '<div class="lp-side"><main class="lp-body' + (p.logo ? '' : ' nologo') + '">' +
       (opts.closed ? '<div class="lp-note"><h2>' + h(opts.closed.title) + '</h2><p>' + h(opts.closed.text) + '</p></div>' :
-        '<h1>' + h(d.headline) + '</h1>' + (d.subtext ? '<p class="lp-sub">' + h(d.subtext) + '</p>' : '') + '<div class="lp-slot">' + (opts.thanks ? thanksHtml(p, d) : formHtml(p, d)) + '</div>') +
+        (p.eyebrow ? '<span class="lp-eyebrow">' + h(p.eyebrow) + '</span>' : '') +
+        '<h1>' + h(d.headline) + '</h1>' + (p.details ? '<p class="lp-details">' + CAL + '<span>' + h(p.details) + '</span></p>' : '') +
+        (d.subtext ? '<p class="lp-sub">' + h(d.subtext) + '</p>' : '') + offerHtml(p, d) + '<div class="lp-slot">' + (opts.thanks ? thanksHtml(p, d) : formHtml(p, d)) + '</div>') +
       '</main></div></div></div>';
     var form = root.querySelector('form'); if (!form) return;
-    var started = Date.now();
+    var started = Date.now(), began = false;
+    form.addEventListener('focusin', function (e) { if (began || !e.target.name || e.target.name === 'lp_hp_x') return; began = true; if (opts.onStart) opts.onStart(); });
     form.addEventListener('input', function (e) { var f = e.target.closest('.lp-f'); if (f) { f.classList.remove('bad'); e.target.classList.remove('bad'); } var fs = e.target.closest('.lp-pax'); if (fs) fs.classList.remove('bad'); form.querySelector('.lp-err').textContent = ''; });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -165,13 +198,13 @@
     // a number typed or autofilled with + or 00 already has its country code
     if (/^\s*(\+|00)/.test(raw)) dg = dg.replace(/^00/, '');
     else { dg = dg.replace(/^0+/, ''); if (cc && dg.indexOf(cc) !== 0) dg = cc + dg; else if (cc && dg.length <= 9) dg = cc + dg; }
-    var email = form.email.value.trim();
-    var paxEl = form.querySelector('input[name="pax"]:checked');
+    var email = form.email ? form.email.value.trim() : '';
+    var paxEl = form.querySelector('input[name="pax"]:checked'), pkgEl = form.querySelector('input[name="package"]:checked');
     if (name.length < 2) return { error: 'Please enter your full name.', field: 'name' };
     if (dg.length < 8 || dg.length > 15) return { error: 'Please enter a valid mobile number.', field: 'mobile' };
-    if ((email || p.emailRequired !== false) && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: 'Please enter a valid email address.', field: 'email' };
+    if ((email || d.emailMode === 'required') && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: 'Please enter a valid email address.', field: 'email' };
     if (d.paxOptions.length && !paxEl) return { error: 'Please choose the ' + d.paxLabel.toLowerCase() + '.', field: 'pax' };
-    return { name: name, mobile: dg, email: email, pax: paxEl ? paxEl.value : '', website: form.lp_hp_x.value };
+    return { name: name, mobile: dg, email: email, pax: paxEl ? paxEl.value : '', package: pkgEl ? pkgEl.value : (d.packages.length === 1 ? d.packages[0].name : ''), website: form.lp_hp_x.value };
   }
 
   // ── live page (p.html) ──
@@ -200,7 +233,11 @@
     }
     function countVisit() {
       if (counted || demo) return; counted = true;
-      var body = JSON.stringify({ action: 'view', slug: slug, u: first });
+      beacon({ action: 'view', slug: slug, u: first });
+    }
+    function beacon(o) {
+      if (demo) return;
+      var body = JSON.stringify(o);
       try { if (navigator.sendBeacon && navigator.sendBeacon(C.API_URL, body)) return; } catch (e) {}
       try { fetch(C.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, keepalive: true }); } catch (e) {}
     }
@@ -238,6 +275,7 @@
       }
       track(p);
       render(root, p, {
+        onStart: function () { beacon({ action: 'view', kind: 'start', slug: slug }); },
         submit: function (v) {
           var body = { action: 'submit', slug: slug }; Object.keys(v).forEach(function (k) { body[k] = v[k]; }); Object.keys(src).forEach(function (k) { body[k] = src[k]; });
           var req = demo ? window.LeadDemo.call('submit', body) : fetch(C.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
