@@ -365,7 +365,7 @@
     return '<div class="due later">Received ' + h(shortDate(l.date)) + ' · ' + h(srcLabel(l)) + '</div>';
   }
   function metaLine(l) {
-    return [pagesAll().length > 1 ? pageName(l.page) : '', l.pax ? l.pax + ' guests' : '', l.package || ''].filter(Boolean).map(h).join(' · ');
+    return [pagesAll().length > 1 ? pageName(l.page) : '', l.pax ? paxShow(l.pax) + ' guests' : '', l.package || ''].filter(Boolean).map(h).join(' · ');
   }
   function contactLinks(l, small) {
     var d = digits(l.mobile);
@@ -386,7 +386,7 @@
     return '<tr id="lr-' + h(l.id) + '" class="row' + tint(l) + (S.selId === l.id ? ' sel' : '') + '" data-act="open" data-id="' + h(l.id) + '" tabindex="0">' +
       '<td><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><strong style="color:var(--blue)">' + h(l.name) + '</strong>' + (isNewSince(l) ? '<span class="tag new">NEW</span>' : '') + (l.returning ? '<span class="tag ret">RETURNING</span>' : '') + '</div><div class="hint" style="margin-top:2px">' + h(['Received ' + shortDate(l.date), srcLabel(l)].join(' · ')) + '</div></td>' +
       '<td class="c" style="max-width:180px"><span class="hint" style="font-size:13px;color:var(--ink)">' + h(pageName(l.page)) + '</span></td>' +
-      '<td class="c c-guests" style="white-space:nowrap">' + h(l.pax || '—') + '</td>' +
+      '<td class="c c-guests" style="white-space:nowrap">' + h(paxShow(l.pax) || '—') + '</td>' +
       '<td class="c"><span class="pill ' + statusClass(l.status) + '">' + h(l.status) + '</span></td>' +
       '<td class="c">' + av(l.assigned, 32) + '</td>' +
       '<td class="c" style="font-weight:600;min-width:96px;color:' + (f === 'over' ? 'var(--red)' : (f ? 'var(--blue)' : 'var(--muted)')) + '">' + (f ? h(fuLabel(l.followUp)) : '—') + '</td>' +
@@ -429,7 +429,19 @@
   }
   function headHtml(l) {
     return '<div class="row-between" style="align-items:flex-start"><h2 class="d-name">' + h(l.name) + '</h2><span class="pill ' + statusClass(l.status) + '">' + h(l.status) + '</span></div>' +
-      '<span class="hint" style="font-size:13px">Received ' + h(longDate(l.date)) + (l.addedAt ? ', ' + h(timeStr(new Date(l.addedAt))) : '') + ' · ' + h(pageName(l.page)) + '</span>';
+      '<span class="hint" style="font-size:13px">Received ' + h(longDate(l.date)) + (l.addedAt ? ', ' + h(timeStr(new Date(l.addedAt))) : '') + ' · ' + h(pageName(l.page)) + '</span>' +
+      '<span class="hint" style="font-size:13px;overflow-wrap:anywhere">From ' + h(srcLabel(l) + (l.campaign ? ' · ' + l.campaign : '')) + '</span>';
+  }
+  // Google Sheets once saved answers like "3 - 4" as a date; show them as the guest count again
+  function paxShow(v) {
+    var m = String(v || '').match(/^\w{3} (\w{3}) (\d{1,2}) \d{4} 00:00:00/);
+    if (m) { var mi = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].indexOf(m[1]); if (mi >= 0) return (mi + 1) + ' - ' + Number(m[2]); }
+    return String(v || '');
+  }
+  function pkgPrice(l) {
+    var p = pageBy(l.page), list = !p ? [] : Array.isArray(p.packages) ? p.packages : String(p.packages || '').split(/\n/).map(function (x) { var b = x.split('|').map(function (y) { return y.trim(); }); return { name: b[0], price: b[1] || '', was: b[2] || '' }; });
+    var k = list.filter(function (x) { return x.name === l.package; })[0];
+    return k && k.price ? k.price : '';
   }
   function fuHtml(l) {
     var v = toLocalInput(l.followUp);
@@ -456,7 +468,7 @@
       (validEmail(l.email) ? '<a class="btn btn-line" href="mailto:' + h(l.email.trim()) + '">' + I.mail + 'Email</a>' : '<span class="btn btn-line" aria-disabled="true" style="opacity:.5">' + I.mail + 'Email</span>') +
       '</div>' +
       '<div class="grid2">' +
-      kv('Guests', l.pax || '—') + (l.package ? kv('Package', l.package) : '') + kv('Came from', srcLabel(l) + (l.campaign ? ' · ' + l.campaign : ''), 'sec') +
+      kv('Guests', paxShow(l.pax) || '—', l.package ? 'sec' : 'full sec') + (l.package ? kv('Package', l.package, 'sec', pkgPrice(l)) : '') +
       kv('Mobile', d ? prettyPhone(l.mobile) : (l.mobile || '—'), 'full sec') + kv('Email', l.email || '—', 'full') + '</div>' +
       '<div class="box"><label class="lbl" for="ed-status">Status</label><select id="ed-status" class="inp" data-edit="status">' +
       statuses.map(function (s) { return '<option' + (s === l.status ? ' selected' : '') + '>' + h(s) + '</option>'; }).join('') + '</select>' +
@@ -469,7 +481,7 @@
       '<div class="lbl" style="color:var(--muted2);margin-top:4px">History</div><div class="hist" id="d-hist">' + histHtml(l) + '</div></div>' +
       '</div>';
   }
-  function kv(k, v, cls) { return '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + h(k) + '</span><b>' + h(v) + '</b></div>'; }
+  function kv(k, v, cls, sub) { return '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + h(k) + '</span><b>' + h(v) + '</b>' + (sub ? '<span style="font-size:14px;color:var(--muted)">' + h(sub) + '</span>' : '') + '</div>'; }
   function preset(v, label) { return '<button class="chip" data-act="preset" data-v="' + v + '">' + label + '</button>'; }
 
   // ── Reminders ──
@@ -795,7 +807,7 @@
       '<div class="dash-grid" style="display:grid;gap:12px">' +
       '<section class="box"><h2 class="lbl" style="font-size:13px">Pipeline by status</h2>' + bars(group(function (l) { return l.status; }, 0, statusOrder), colorFor) + '</section>' +
       '<section class="box"><h2 class="lbl" style="font-size:13px">Where leads came from</h2>' + bars(group(srcLabel, 8), function (s) { return { Instagram: '#9B2242', Facebook: '#1877F2', Google: '#06937E', 'QR code': '#14171F', WhatsApp: '#128C4B' }[s] || '#686B8C'; }) + '</section>' +
-      '<section class="box"><h2 class="lbl" style="font-size:13px">Number of guests</h2>' + bars(group(function (l) { return l.pax; }, 0, paxOrder), '#007293') + '</section>' +
+      '<section class="box"><h2 class="lbl" style="font-size:13px">Number of guests</h2>' + bars(group(function (l) { return paxShow(l.pax); }, 0, paxOrder), '#007293') + '</section>' +
       '</div>' +
       (scope === 'team' && pages.length ? '<section class="box"><h2 class="lbl" style="font-size:13px">Landing pages</h2><div class="scroll-x"><table class="tbl" style="min-width:520px"><thead><tr><th>Page</th><th class="num">People</th><th class="num">Leads</th><th class="num">People → lead</th><th class="num">Booked</th><th class="num">Lead → booked</th></tr></thead><tbody>' + pageRows + '</tbody></table></div></section>' : '') +
       (scope === 'team' && teamTable ? '<section class="box"><h2 class="lbl" style="font-size:13px">Team performance</h2><div class="scroll-x"><table class="tbl" style="min-width:480px"><thead><tr><th>Team member</th><th class="num">Leads</th><th class="num">New</th><th class="num">In progress</th><th class="num">Booked</th><th class="num">Lost</th></tr></thead><tbody>' + teamTable + '</tbody></table></div></section>' : '') +
