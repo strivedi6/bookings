@@ -42,11 +42,14 @@ var USER_COLS = [['name', 'Name'], ['role', 'Role'], ['team', 'Team'], ['pages',
 function safe_(v) { v = String(v == null ? '' : v).trim(); return /^[=+\-@]/.test(v) ? "'" + v : v; }
 
 // ─────────────────────────── menu & entry points ───────────────────────────
+// Adds the Lead Studio menu when the sheet is opened. Run from the editor it has no sheet to add to, so it just stops quietly.
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('Lead Studio')
-    .addItem('Send me a test notification', 'testNotification')
-    .addItem('Run setup', 'setup')
-    .addToUi();
+  try {
+    SpreadsheetApp.getUi().createMenu('Lead Studio')
+      .addItem('Send me a test notification', 'testNotification')
+      .addItem('Run setup', 'setup')
+      .addToUi();
+  } catch (e) {}
 }
 
 function doGet(e) {
