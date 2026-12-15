@@ -104,7 +104,7 @@
   function coverHtml(p) {
     var fb = imgFallback(p.cover);
     return '<div class="lp-cover' + (p.cover ? '' : ' empty') + '" role="img" aria-label="">' +
-      (p.cover ? '<img src="' + h(p.cover) + '" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" ' +
+      (p.cover ? '<img src="' + h(p.cover) + '" alt="" fetchpriority="high" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" ' +
         (fb ? 'onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'' + h(fb) + '\'}"' : '') + '>' : '') +
       (p.logo ? '<div class="lp-logo"><img src="' + h(p.logo) + '" alt="" ' + (imgFallback(p.logo) ? 'onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'' + h(imgFallback(p.logo)) + '\'}"' : '') + '></div>' : '') + '</div>';
   }
@@ -184,18 +184,50 @@
     var src = { utm_source: params.utm_source || (params.fbclid ? 'facebook' : (params.gclid ? 'google' : '')), utm_medium: params.utm_medium || '', utm_campaign: params.utm_campaign || '', ref: document.referrer || '' };
     css();
     if (!slug) return note('Page not found', 'Check the link and try again.');
-    var cached = null; try { cached = JSON.parse(sessionStorage.getItem('lp.' + slug) || 'null'); } catch (e) {}
-    if (cached) show(cached);
+    if (demo && !window.LeadDemo) { var ds = document.createElement('script'); ds.src = 'demo.js'; ds.onload = function () { boot(); }; document.head.appendChild(ds); return; }
     // first time this phone/computer opens this page → counted as one person
     var first = '1'; try { if (localStorage.getItem('lp.seen.' + slug)) first = ''; else localStorage.setItem('lp.seen.' + slug, '1'); } catch (e) { first = ''; }
-    var get = demo ? window.LeadDemo.call('page', { slug: slug, u: first }) :
-      fetch(C.API_URL + '?action=page&slug=' + encodeURIComponent(slug) + (first ? '&u=1' : '')).then(function (r) { return r.json(); });
-    get.then(function (r) {
-      if (!r || !r.ok) throw new Error((r && r.error) || 'Could not load');
-      if (r.missing) return note('Page not found', 'This page may have moved. Check the link and try again.');
-      try { sessionStorage.setItem('lp.' + slug, JSON.stringify(r.page)); } catch (e) {}
-      if (!cached || JSON.stringify(cached) !== JSON.stringify(r.page)) show(r.page);
-    }).catch(function () { if (!cached) note('We couldn’t load this page', 'Check your connection and refresh.'); });
+    var pre = window.__lp && window.__lp.slug === slug ? window.__lp : null, shown = '', counted = false, touched = false;
+    root.addEventListener('input', function () { touched = true; }, true);
+    // show a version of the page as soon as one arrives; a later, newer one replaces it only if the visitor hasn't started typing
+    function take(p, live) {
+      if (!p) return;
+      if (!live) p.state = stateOf(p);
+      var key = JSON.stringify(p);
+      try { sessionStorage.setItem('lp.' + slug, key); } catch (e) {}
+      if (key === shown || (shown && touched)) return;
+      shown = key; show(p); countVisit();
+    }
+    function countVisit() {
+      if (counted || demo) return; counted = true;
+      var body = JSON.stringify({ action: 'view', slug: slug, u: first });
+      try { if (navigator.sendBeacon && navigator.sendBeacon(C.API_URL, body)) return; } catch (e) {}
+      try { fetch(C.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, keepalive: true }); } catch (e) {}
+    }
+    var cached = null; try { cached = JSON.parse(sessionStorage.getItem('lp.' + slug) || 'null'); } catch (e) {}
+    if (cached) take(cached);
+    if (demo) {
+      window.LeadDemo.call('page', { slug: slug, u: first }).then(function (r) { if (r.missing) return note('Page not found', 'Check the link and try again.'); take(r.page, true); });
+    } else {
+      var stat = pre ? pre.stat : fetch('pages/' + slug + '.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+      var api = (pre && pre.api) || fetch(C.API_URL + '?action=page&nc=1&slug=' + encodeURIComponent(slug)).then(function (r) { return r.json(); });
+      stat.then(function (p) { if (p && p.slug) take(p); });
+      api.then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.error) || 'Could not load');
+        if (r.missing) return shown ? null : note('Page not found', 'This page may have moved. Check the link and try again.');
+        take(r.page, true);
+      }).catch(function () { setTimeout(function () { if (!shown) note('We couldn’t load this page', 'Check your connection and refresh.'); }, 300); });
+    }
+    // live / paused / ended worked out here, so the copy on this site stays right as dates pass (Dubai time)
+    function stateOf(p) {
+      var st = String(p.status || 'Live').toLowerCase();
+      if (st === 'paused') return 'paused';
+      if (st === 'archived') return 'archived';
+      var d = new Date(Date.now() + 4 * 3600000), today = d.toISOString().slice(0, 10);
+      if (p.start && p.start > today) return 'upcoming';
+      if (p.end && p.end < today) return 'ended';
+      return 'live';
+    }
 
     function show(p) {
       document.title = (p.headline || p.name || 'Enquiry');

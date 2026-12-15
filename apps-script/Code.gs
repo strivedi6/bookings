@@ -16,7 +16,9 @@ var CFG = {
   SESSION_DAYS: 90,
   WEEKEND_DAYS: [6, 7],                     // 1 = Monday … 7 = Sunday  → Saturday, Sunday
   IMAGE_FOLDER: 'Lead Studio images',       // Drive folder for landing page covers and logos
-  DUPLICATE_DAYS: 60                        // same mobile or email on the same page within this many days = duplicate
+  DUPLICATE_DAYS: 60,                       // same mobile or email on the same page within this many days = duplicate
+  GITHUB_REPO: 'strivedi6/bookings',        // landing pages are copied here as pages/<link>.json so they open instantly
+  GITHUB_BRANCH: 'main'                     // (needs a GITHUB_TOKEN in Script properties – see publishAllPages)
 };
 
 var STATUSES = ['New Lead', 'Contacted', 'No Answer', 'Awaiting Reply', 'Booking Confirmed', 'Dined', 'Cancelled', 'No Show', 'Not Interested', 'Duplicate', 'Spam'];
@@ -48,6 +50,7 @@ function onOpen() {
     SpreadsheetApp.getUi().createMenu('Lead Studio')
       .addItem('Send me a test notification', 'testNotification')
       .addItem('Run setup', 'setup')
+      .addItem('Publish all landing pages (fast links)', 'publishAllPages')
       .addToUi();
   } catch (e) {}
 }
@@ -85,10 +88,17 @@ var API = {
       var pg = findPage_(slug);
       if (!pg) return { missing: true };
       cfg = publicPage_(pg);
-      cache.put('PG_' + slug, JSON.stringify(cfg), 600);
+      cache.put('PG_' + slug, JSON.stringify(cfg), 21600);
     }
-    if (!r.preview) countView_(slug, r.u === '1');
+    // the landing page now counts its visit separately (action "view") so this stays quick; older links still count here
+    if (!r.preview && !r.nc) countView_(slug, r.u === '1');
     return { page: cfg };
+  },
+  // public: one visit to a landing page, sent in the background once the page is showing
+  view: function (r) {
+    var slug = String(r.slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+    if (slug) countView_(slug, String(r.u) === '1');
+    return {};
   },
 
   submit: function (r) {
@@ -231,7 +241,8 @@ var API = {
     } finally { lock.releaseLock(); }
     if (r.members) setPageMembers_(slug, r.members);
     CacheService.getScriptCache().remove('PG_' + slug);
-    return { slug: slug };
+    var published = publishPage_(slug);
+    return { slug: slug, published: published };
   },
 
   // admin: upload a cover or logo; it is stored in Drive and shared by link so the landing page can show it
@@ -498,6 +509,43 @@ function morningSummary() {
     notify_([u.name], title, body, link_(''));
     if (u.email) { try { MailApp.sendEmail(u.email, CFG.APP_NAME + ' – ' + title, body + (CFG.APP_URL ? '\n\n' + CFG.APP_URL : '')); } catch (e) {} }
   });
+}
+
+// ─────────────────────────── fast landing pages ───────────────────────────
+// Each page's public details are copied to GitHub (pages/<link>.json) so the landing page opens straight away,
+// without waiting for Apps Script. Needs a GitHub token saved as the Script property GITHUB_TOKEN
+// (fine-grained token, only the bookings repository, Contents: Read and write). Without it nothing changes.
+function publishPage_(slug) {
+  var token = PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');
+  if (!token || !CFG.GITHUB_REPO) return false;
+  try {
+    var pg = findPage_(slug); if (!pg) return false;
+    var path = 'pages/' + slug + '.json';
+    var url = 'https://api.github.com/repos/' + CFG.GITHUB_REPO + '/contents/' + path;
+    var head = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    var text = JSON.stringify(publicPage_(pg));
+    var cur = UrlFetchApp.fetch(url + '?ref=' + CFG.GITHUB_BRANCH, { headers: head, muteHttpExceptions: true }), sha = '';
+    if (cur.getResponseCode() === 200) {
+      var old = JSON.parse(cur.getContentText());
+      sha = old.sha;
+      if (Utilities.newBlob(Utilities.base64Decode(String(old.content || '').replace(/\s/g, ''))).getDataAsString('UTF-8') === text) return true;
+    }
+    var body = { message: 'Update landing page ' + slug, branch: CFG.GITHUB_BRANCH, content: Utilities.base64Encode(text, Utilities.Charset.UTF_8) };
+    if (sha) body.sha = sha;
+    var res = UrlFetchApp.fetch(url, { method: 'put', headers: head, contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
+    var ok = res.getResponseCode() < 300;
+    if (!ok) console.warn('GitHub publish failed for ' + slug + ': ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 300));
+    return ok;
+  } catch (e) { console.warn('GitHub publish failed for ' + slug + ': ' + e); return false; }
+}
+// Run once after saving the token (and any time you like). Copies every page to GitHub.
+function publishAllPages() {
+  if (!PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN')) throw new Error('Add the Script property GITHUB_TOKEN first (Project Settings ▸ Script properties).');
+  var done = [], failed = [];
+  readTable_(TAB.pages, PAGE_COLS).rows.forEach(function (p) { if (p.slug) (publishPage_(p.slug) ? done : failed).push(p.slug); });
+  var msg = 'Published: ' + (done.join(', ') || 'none') + (failed.length ? '  ·  Failed: ' + failed.join(', ') + ' (check the token)' : '');
+  console.log(msg);
+  return msg;
 }
 
 function testNotification() {

@@ -1,7 +1,7 @@
 // Opens instantly: the app files are served from the phone, then quietly refreshed in the background
 // (the next open picks up any new version). Lead data never goes through here – it comes from
 // Google Sheets and is kept by the app itself.
-var CACHE = 'lstudio-v6';
+var CACHE = 'lstudio-v7';
 var SHELL = ['./', './index.html', './app.js', './config.js', './landing.js', './demo.js', './vendor/qrcode.js', './manifest.webmanifest',
   './icons/logo.png', './icons/icon-192.png', './icons/icon-512.png', './favicon.ico'];
 
@@ -21,7 +21,7 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   if (url.pathname.indexOf('/onesignal/') >= 0 || /OneSignalSDK/.test(url.pathname)) return;
-  if (/\/p\.html$/.test(url.pathname)) return;   // public landing pages always come fresh from the network
+  if (/\/p\.html$/.test(url.pathname) || /\/pages\//.test(url.pathname)) return;   // public landing pages always come fresh from the network
   var key = e.request.mode === 'navigate' && /\/(index\.html)?$/.test(url.pathname) ? './index.html' : e.request;
   e.respondWith(caches.open(CACHE).then(function (c) {
     return c.match(key, { ignoreSearch: true }).then(function (hit) {

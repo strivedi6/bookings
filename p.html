@@ -9,9 +9,25 @@
 <meta property="og:title" content="Make an enquiry">
 <meta property="og:description" content="Share a few details and our team will get back to you.">
 <meta property="og:type" content="website">
+<link rel="preconnect" href="https://lh3.googleusercontent.com">
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://script.googleusercontent.com">
-<link rel="preconnect" href="https://lh3.googleusercontent.com">
+<script src="config.js"></script>
+<script>
+/* Start loading the page details straight away, before anything else:
+   the copy on this site (instant) and, alongside it, the live version from Apps Script. */
+(function () {
+  var q = location.search.slice(1), m = q.match(/(?:^|&)p=([^&]+)/), s = m ? m[1] : q.split('&')[0];
+  s = decodeURIComponent((s || '').split('=')[0] === s ? s : '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  if (!s || /(?:^|&)demo(?:&|=|$)/.test(q)) return;
+  var C = window.LEADS_CONFIG || {}, j = function (r) { return r.ok ? r.json() : null; }, no = function () { return null; };
+  window.__lp = {
+    slug: s,
+    stat: fetch('pages/' + s + '.json', { cache: 'no-cache' }).then(j).catch(no),
+    api: C.API_URL ? fetch(C.API_URL + '?action=page&nc=1&slug=' + encodeURIComponent(s)).then(j) : null
+  };
+})();
+</script>
 <link rel="icon" href="favicon.ico">
 <style>
   html,body{margin:0;background:#fff;min-height:100%}
@@ -26,8 +42,6 @@
 </head>
 <body>
 <div id="lp"><div class="sk" aria-hidden="true"><div class="sk-c"></div><div class="sk-b"><div class="sk-l" style="height:30px;width:80%"></div><div class="sk-l" style="width:60%"></div><div class="sk-l" style="height:54px;margin-top:16px"></div><div class="sk-l" style="height:54px"></div><div class="sk-l" style="height:54px"></div></div></div></div>
-<script src="config.js"></script>
-<script src="demo.js"></script>
 <script src="landing.js"></script>
 <script>Landing.boot();</script>
 </body>
