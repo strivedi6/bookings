@@ -140,9 +140,7 @@
   function formHtml(p, d) {
     return '<form class="lp-form" novalidate autocomplete="on">' +
       '<label class="lp-f"><span>Full name</span><input name="name" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Your full name" required maxlength="80"></label>' +
-      '<div class="lp-f"><span id="lp-tel-l">Mobile number</span><div class="lp-tel" role="group" aria-labelledby="lp-tel-l">' +
-      '<select name="cc" aria-label="Country code" autocomplete="tel-country-code">' + CODES.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + ' ' + (c[0] ? '+' + c[0] : 'Other') + '</option>'; }).join('') + '</select>' +
-      '<input name="mobile" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" placeholder="50 123 4567" required maxlength="20" aria-label="Mobile number"></div></div>' +
+      '<label class="lp-f"><span>Mobile number</span><input name="mobile" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" placeholder="050 123 4567" required maxlength="20"></label>' +
       (d.emailMode === 'hidden' ? '' : '<label class="lp-f"><span>Email' + (d.emailMode === 'optional' ? ' (optional)' : '') + '</span><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="name@example.com" maxlength="120"' + (d.emailMode === 'optional' ? '' : ' required') + '></label>') +
       (d.paxOptions.length ? '<fieldset class="lp-f" style="border:0;padding:0;margin:0"><legend style="padding:0;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--muted)">' + h(d.paxLabel) + '</legend><div class="lp-pax">' +
         d.paxOptions.map(function (o, i) { return '<label><input type="radio" name="pax" value="' + h(o) + '"' + (i === 0 ? ' required' : '') + '><span>' + h(o) + '</span></label>'; }).join('') + '</div></fieldset>' : '') +
@@ -196,10 +194,10 @@
 
   function values(form, p, d) {
     var name = form.name.value.replace(/\s+/g, ' ').trim();
-    var raw = form.mobile.value.trim(), cc = form.cc.value, dg = raw.replace(/\D/g, '');
-    // a number typed or autofilled with + or 00 already has its country code
+    // one field: UAE numbers can be typed as 050…, 50… or +971…; other countries with + or 00
+    var raw = form.mobile.value.trim(), dg = raw.replace(/\D/g, '');
     if (/^\s*(\+|00)/.test(raw)) dg = dg.replace(/^00/, '');
-    else { dg = dg.replace(/^0+/, ''); if (cc && dg.indexOf(cc) !== 0) dg = cc + dg; else if (cc && dg.length <= 9) dg = cc + dg; }
+    else if (!(/^971/.test(dg) && dg.length >= 11)) { dg = dg.replace(/^0+/, ''); if (dg.length <= 9) dg = '971' + dg; }
     var email = form.email ? form.email.value.trim() : '';
     var paxEl = form.querySelector('input[name="pax"]:checked'), pkgEl = form.querySelector('input[name="package"]:checked');
     if (name.length < 2) return { error: 'Please enter your full name.', field: 'name' };
