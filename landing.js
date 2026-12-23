@@ -23,11 +23,22 @@
     '@media (prefers-reduced-motion:reduce){.lp-eyebrow{animation:none}}',
     '.lp-details{margin:-6px 0 0;font-size:15px;font-weight:650;color:var(--ink);display:flex;align-items:flex-start;gap:8px;white-space:pre-line}',
     '.lp-details svg{flex:none;margin-top:1px;color:var(--brand)}',
-    '.lp-pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}',
-    '.lp-pk>div{border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}',
-    '.lp-pk b{font-size:14px;font-weight:650;color:var(--muted)}',
-    '.lp-pk strong{font-size:24px;letter-spacing:-.02em;color:var(--ink);line-height:1.2}',
+    '.lp-book{border:2px solid var(--brand);border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 14px 34px color-mix(in srgb,var(--brand) 18%,transparent)}',
+    '.lp-book-h{background:var(--brand);color:var(--on-brand);padding:16px 18px}',
+    '.lp-book-h h2{margin:0;font-size:21px;font-weight:800;letter-spacing:-.01em;line-height:1.25;color:inherit}',
+    '.lp-book-h p{margin:3px 0 0;font-size:14px;line-height:1.4;opacity:.85}',
+    '.lp-book .lp-form{margin:0;padding:18px 16px 20px}',
+    '.lp-pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}',
+    '.lp-pk label{position:relative;display:flex;cursor:pointer}',
+    '.lp .lp-pk input{position:absolute;opacity:0;width:1px;height:1px;padding:0;border:0}',
+    '.lp-pk label>span{flex:1;border:1.5px solid var(--line);border-radius:16px;padding:13px 11px;display:flex;flex-direction:column;gap:2px;background:#fff;transition:border-color .15s,background .15s,box-shadow .15s}',
+    '.lp-pk b{font-size:13px;font-weight:650;color:var(--muted);padding-right:20px;letter-spacing:-.01em}',
+    '.lp-pk strong{font-size:23px;letter-spacing:-.02em;color:var(--ink);line-height:1.2}',
     '.lp-pk i{font-style:normal;font-size:14px;color:var(--muted)}',
+    '.lp-pk label>span::after{content:"";position:absolute;top:11px;right:9px;width:18px;height:18px;box-sizing:border-box;border-radius:50%;border:1.5px solid #C5C9D3}',
+    '.lp-pk input:checked+span{border-color:var(--brand);box-shadow:inset 0 0 0 1.5px var(--brand);background:color-mix(in srgb,var(--brand) 7%,#fff)}',
+    '.lp-pk input:checked+span::after{border:5px solid var(--brand);background:#fff}',
+    '.lp-pk input:focus-visible+span{outline:2px solid var(--brand);outline-offset:2px}',
     '.lp-offer{display:flex;align-items:flex-start;gap:8px;background:#FFF6E0;color:#6B4A00;border-radius:14px;padding:11px 14px;font-size:14px;font-weight:600;line-height:1.45;white-space:pre-line}',
     '.lp-offer svg{flex:none;margin-top:1px}',
     '.lp-bnote{margin:-4px 0 0;text-align:center;font-size:14px;color:var(--muted);line-height:1.45;white-space:pre-line}',
@@ -125,8 +136,7 @@
     return String(v || '').split(/\n/).map(function (line) { var b = line.split('|').map(function (x) { return x.trim(); }); return b[0] ? { name: b[0], price: b[1] || '', was: b[2] || '' } : null; }).filter(Boolean).slice(0, 6);
   }
   function offerHtml(p, d) {
-    return (d.packages.length ? '<div class="lp-pk">' + d.packages.map(function (k) { return '<div><b>' + h(k.name) + '</b>' + (k.price ? '<strong>' + h(k.price) + '</strong>' : '') + (k.was ? '<i>Was <s>' + h(k.was) + '</s></i>' : '') + '</div>'; }).join('') + '</div>' : '') +
-      (p.offerNote ? '<div class="lp-offer">' + CLOCK + '<span>' + h(p.offerNote) + '</span></div>' : '');
+    return p.offerNote ? '<div class="lp-offer">' + CLOCK + '<span>' + h(p.offerNote) + '</span></div>' : '';
   }
 
   function coverHtml(p) {
@@ -138,14 +148,15 @@
   }
 
   function formHtml(p, d) {
+    var one = d.packages.length === 1;
     return '<form class="lp-form" novalidate autocomplete="on">' +
+      (d.packages.length ? '<fieldset class="lp-f" style="border:0;padding:0;margin:0;min-width:0">' + (one ? '' : '<legend style="padding:0;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--muted)">Choose your package</legend>') + '<div class="lp-pk">' +
+        d.packages.map(function (k) { return '<label><input type="radio" name="package" value="' + h(k.name) + '"' + (one ? ' checked' : '') + '><span><b>' + h(k.name) + '</b>' + (k.price ? '<strong>' + h(k.price) + '</strong>' : '') + (k.was ? '<i>Was <s>' + h(k.was) + '</s></i>' : '') + '</span></label>'; }).join('') + '</div></fieldset>' : '') +
       '<label class="lp-f"><span>Full name</span><input name="name" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Your full name" required maxlength="80"></label>' +
       '<label class="lp-f"><span>Mobile number</span><input name="mobile" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" placeholder="050 123 4567" required maxlength="20"></label>' +
       (d.emailMode === 'hidden' ? '' : '<label class="lp-f"><span>Email' + (d.emailMode === 'optional' ? ' (optional)' : '') + '</span><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="name@example.com" maxlength="120"' + (d.emailMode === 'optional' ? '' : ' required') + '></label>') +
       (d.paxOptions.length ? '<fieldset class="lp-f" style="border:0;padding:0;margin:0"><legend style="padding:0;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--muted)">' + h(d.paxLabel) + '</legend><div class="lp-pax">' +
         d.paxOptions.map(function (o, i) { return '<label><input type="radio" name="pax" value="' + h(o) + '"' + (i === 0 ? ' required' : '') + '><span>' + h(o) + '</span></label>'; }).join('') + '</div></fieldset>' : '') +
-      (d.packages.length > 1 ? '<fieldset class="lp-f" style="border:0;padding:0;margin:0"><legend style="padding:0;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--muted)">Preferred package</legend><div class="lp-pax">' +
-        d.packages.map(function (k) { return k.name + (k.price ? ' – ' + k.price : ''); }).concat(['Not decided yet']).map(function (o, i) { var val = i < d.packages.length ? d.packages[i].name : o; return '<label><input type="radio" name="package" value="' + h(val) + '"><span>' + h(o) + '</span></label>'; }).join('') + '</div></fieldset>' : '') +
       '<div class="lp-hp" aria-hidden="true"><label>Leave this empty<input name="lp_hp_x" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore></label></div>' +
       '<div class="lp-err" role="alert"></div>' +
       '<button class="lp-btn" type="submit">' + h(d.button) + '</button>' +
@@ -169,7 +180,7 @@
       (opts.closed ? '<div class="lp-note"><h2>' + h(opts.closed.title) + '</h2><p>' + h(opts.closed.text) + '</p></div>' :
         (p.eyebrow ? '<span class="lp-eyebrow">' + h(p.eyebrow) + '</span>' : '') +
         '<h1>' + h(d.headline) + '</h1>' + (p.details ? '<p class="lp-details">' + CAL + '<span>' + h(p.details) + '</span></p>' : '') +
-        (d.subtext ? '<p class="lp-sub">' + h(d.subtext) + '</p>' : '') + offerHtml(p, d) + '<div class="lp-slot">' + (opts.thanks ? thanksHtml(p, d) : formHtml(p, d)) + '</div>') +
+        (d.subtext ? '<p class="lp-sub">' + h(d.subtext) + '</p>' : '') + offerHtml(p, d) + '<div class="lp-slot">' + (opts.thanks ? thanksHtml(p, d) : '<section class="lp-book"><div class="lp-book-h"><h2>Let’s reserve your table</h2><p>Fill in your details below to book.</p></div>' + formHtml(p, d) + '</section>') + '</div>') +
       '</main></div></div></div>';
     var form = root.querySelector('form'); if (!form) return;
     var started = Date.now(), began = false;
